@@ -11,6 +11,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=.env dist/server.js",
     "example": "tsx scripts/example.ts",
+    "build:pages": "node --env-file-if-exists=.env --import tsx scripts/pages.ts",
     "check:live": "node --env-file-if-exists=.env --import tsx scripts/check-live.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

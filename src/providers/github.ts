@@ -108,23 +108,37 @@ export function github(
   request: typeof fetch = fetch,
   timeoutMs = 5000,
   verify?: typeof publicDays,
+  auth: "token" | "actions" = "token",
 ): ActivityProvider {
-  return createGithub(async (body) => {
-    if (!token.trim()) throw new ProviderError(false);
-    return request("https://api.github.com/graphql", {
-      method: "POST",
-      redirect: "error",
-      signal: AbortSignal.timeout(timeoutMs),
-      headers: {
-        Authorization: "Bearer " + token,
-        "Content-Type": "application/json",
-      },
-      body,
-    });
-  }, verify);
+  return createGithub(
+    async (body) => {
+      if (!token.trim()) throw new ProviderError(false);
+      return request("https://api.github.com/graphql", {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(timeoutMs),
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body,
+      });
+    },
+    verify,
+    auth,
+  );
 }
 
 export function liveProvider(env: NodeJS.ProcessEnv = process.env) {
+  if (env.GITHUB_AUTH === "actions") {
+    if (
+      env.GITHUB_ACTIONS !== "true" ||
+      env.GITHUB_REPOSITORY?.toLowerCase() !== "rahulpoddar798/gitglyph" ||
+      env.GITHUB_REF !== "refs/heads/main"
+    )
+      throw new Error("The scheduled publisher runs on GitGlyph main only");
+    return github(env.GITHUB_TOKEN ?? "", fetch, 10000, publicDays, "actions");
+  }
   if (env.GITHUB_AUTH === "cli")
     return createGithub((body) => cliGraphql(body, 5000), publicDays, "cli");
   if (env.GITHUB_AUTH && env.GITHUB_AUTH !== "token")
@@ -135,7 +149,7 @@ export function liveProvider(env: NodeJS.ProcessEnv = process.env) {
 export function createGithub(
   send: (body: string) => Promise<Response>,
   verify?: typeof publicDays,
-  auth: "token" | "cli" = "token",
+  auth: "token" | "cli" | "actions" = "token",
 ): ActivityProvider {
   async function execute(query: string, variables: Record<string, string>) {
     try {
@@ -146,9 +160,12 @@ export function createGithub(
       const scopes = response.headers.get("x-oauth-scopes");
       const allowed =
         auth === "cli" && verify ? ["", "gist", "read:org", "repo"] : [""];
+      // The read-only Actions installation token has no OAuth scope header.
+      // Require anonymous calendar verification for that specific transport.
       if (
-        scopes === null ||
-        scopes.split(",").some((scope) => !allowed.includes(scope.trim()))
+        scopes === null
+          ? auth !== "actions" || !verify
+          : scopes.split(",").some((scope) => !allowed.includes(scope.trim()))
       )
         throw new ProviderError(false);
       return unwrap(await response.json(), response.headers);
