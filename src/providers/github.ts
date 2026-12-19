@@ -108,7 +108,7 @@ export function github(
   request: typeof fetch = fetch,
   timeoutMs = 5000,
   verify?: typeof publicDays,
-  auth: "token" | "actions" = "token",
+  auth: "token" | "actions" | "public-read" = "token",
 ): ActivityProvider {
   return createGithub(
     async (body) => {
@@ -149,7 +149,7 @@ export function liveProvider(env: NodeJS.ProcessEnv = process.env) {
 export function createGithub(
   send: (body: string) => Promise<Response>,
   verify?: typeof publicDays,
-  auth: "token" | "cli" | "actions" = "token",
+  auth: "token" | "cli" | "actions" | "public-read" = "token",
 ): ActivityProvider {
   async function execute(query: string, variables: Record<string, string>) {
     try {
@@ -160,12 +160,14 @@ export function createGithub(
       const scopes = response.headers.get("x-oauth-scopes");
       const allowed =
         auth === "cli" && verify ? ["", "gist", "read:org", "repo"] : [""];
-      // The read-only Actions installation token has no OAuth scope header.
-      // Require anonymous calendar verification for that specific transport.
+      // Installation and fine-grained tokens can lack the classic OAuth
+      // header. Always cross-check the signed-out calendar on these paths.
+      const verifiedTransport = auth === "actions" || auth === "public-read";
       if (
-        scopes === null
-          ? auth !== "actions" || !verify
-          : scopes.split(",").some((scope) => !allowed.includes(scope.trim()))
+        (verifiedTransport && !verify) ||
+        (scopes === null
+          ? !verifiedTransport
+          : scopes.split(",").some((scope) => !allowed.includes(scope.trim())))
       )
         throw new ProviderError(false);
       return unwrap(await response.json(), response.headers);

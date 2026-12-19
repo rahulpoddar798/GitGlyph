@@ -5,6 +5,7 @@ import {
   cacheUntil,
   createService,
   staleAfterMs,
+  withBackup,
   type Card,
 } from "./service.js";
 import { monitor, type Options } from "./monitor.js";
@@ -21,11 +22,17 @@ const input = z.strictObject({
 export function createApp(
   provider: ActivityProvider,
   now = () => new Date(),
-  options: Options = {},
+  options: Options & { backup?: ActivityProvider } = {},
 ) {
   const app = express();
   const monitoring = monitor(now, options);
-  const getCard = createService(provider, now, monitoring.observe);
+  const getCard = options.backup
+    ? withBackup(
+        createService(provider, now, monitoring.observe, 60_000),
+        createService(options.backup, now, monitoring.observe, 30_000),
+        now,
+      )
+    : createService(provider, now, monitoring.observe);
   const rendered = new WeakMap<Card, Map<string, string>>();
   app.disable("x-powered-by");
   app.disable("etag");
@@ -58,6 +65,15 @@ export function createApp(
       try {
         const card = await getCard(name !== "stats" && name !== "monthly");
         res.locals.state = card.state;
+        if (options.hosted)
+          res.set(
+            "X-GitGlyph-Source",
+            card.stats.publishedAt
+              ? "snapshot"
+              : card.state === "stale"
+                ? "last-good"
+                : "github",
+          );
         const images = rendered.get(card) ?? new Map<string, string>();
         let svg = images.get(name);
         if (!svg) {

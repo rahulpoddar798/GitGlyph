@@ -24,9 +24,19 @@ To refresh manually, select **Run workflow** on [Publish GitGlyph cards](https:/
 
 ## Request-time renderer
 
-Vercel builds the Express entry point in `index.ts` from this repository. It reads the [validated public snapshot](https://rahulpoddar798.github.io/GitGlyph/api/snapshot.json) published alongside the SVGs. It calculates statistics and renders SVG on demand. No GitHub credential is needed by this function. The [health endpoint](https://gitglyph.vercel.app/api/health) reports process health. Check the timestamp on a card to verify data freshness. The hosted metrics endpoint is disabled.
+Vercel runs the Express app in `index.ts`. For direct updates, create a [fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new) with public repositories read-only and no additional permissions. Save it as a production-only [Vercel Secret](https://vercel.com/docs/environment-variables/sensitive-environment-variables) named `GITGLYPH_PUBLIC_TOKEN` and redeploy. Keep the value out of source files, URLs and logs. Rotate it before it expires.
 
-The public snapshot contains the original observation time, daily counts, public totals, streaks, language shares and four recent public commit summaries. Cached renderings keep that observation time. GitGlyph caches the published data and rendered cards for up to five minutes. When the snapshot is at least 30 minutes old, this drops to two minutes so new requests can pick up delayed publications. GitHub's image proxy can cache images independently. At 90 minutes the response is labeled stale. At 24 hours the renderer returns an unavailable card. GitHub Pages continues serving the last successful dated files independently.
+The first request after the one-minute cache expires queries GitHub's public data and checks contribution totals against the signed-out calendar. Concurrent requests on the same instance share the work. A push to another repository does not directly trigger a refresh. GitHub's contribution processing and [image proxy](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-anonymized-urls) can delay what visitors see.
+
+Check the `X-GitGlyph-Source` response header on the [calendar](https://gitglyph.vercel.app/api/stats?username=rahulpoddar798) to verify the source. The [health endpoint](https://gitglyph.vercel.app/api/health) only reports process health.
+
+| Source | Meaning |
+| --- | --- |
+| `github` | Direct GitHub data, marked LIVE with its observation time. |
+| `snapshot` | A [validated public snapshot](https://rahulpoddar798.github.io/GitGlyph/api/snapshot.json) from Actions, marked AS OF or STALE. Used when the token is absent or direct loading fails. |
+| `last-good` | A previous direct result marked STALE when no newer fallback is available. |
+
+After a failure, the next request can retry direct access after 30 seconds or a longer GitHub rate-limit delay. In snapshot-only mode the cache lasts up to five minutes, dropping to two minutes once a publication is overdue. Snapshots are marked STALE after 90 minutes. The API rejects data older than 24 hours and never substitutes demo numbers. GitHub Pages retains the last successful dated files independently.
 
 ## Run locally
 
@@ -75,7 +85,7 @@ Run `npm.cmd run check:live` for a separate network check. It uses the selected 
 ## Request flow
 
 1. `GET /api/health` reports the process status and configured mode without contacting GitHub. `GET /api/stats?username=rahulpoddar798` checks the query before accessing the provider. Invalid queries return 400 and other accounts return 404.
-2. The calendar and monthly chart share one base snapshot. Other cards request one additional snapshot tied to the same timestamp. It fetches earlier activity in disjoint periods, together with the repository inventory. Each cache holds one result per process for 15 minutes or until the UTC date changes. Simultaneous requests share one refresh. A restart clears the cache.
+2. The calendar and monthly chart share one base snapshot. Other cards request one additional snapshot tied to the same timestamp. It fetches earlier activity in disjoint periods, together with the repository inventory. Each local cache holds one result per process for 15 minutes or until the UTC date changes. Simultaneous requests share one refresh. A restart clears the cache.
 3. The configured provider supplies daily records. GitHub requests have a five-second timeout, extended to ten seconds for GraphQL on Actions. GraphQL errors, incomplete dates and inconsistent totals fail validation.
 4. Statistics are calculated separately from the SVG drawing code. The reporting period starts the day after the previous year's anniversary and includes today. A leap-day anniversary uses 28 February in a shorter year. Week padding has no statistical weight. Ties use the earliest peak. Commits cover the same period, pull requests count all authored public PRs and public repositories include owned forks.
 5. The HTTP response contains self-contained SVG. A transient failure can reuse a live snapshot younger than 24 hours with a **STALE** timestamp. Otherwise the service sends an unavailable card with 503 for temporary failures or 502 for rejected upstream access. Stale and error responses use `no-store`. Live mode never switches to demo data.

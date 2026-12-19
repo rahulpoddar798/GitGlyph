@@ -87,6 +87,30 @@ it("limits installation token handling to the publishing job and verifies public
   ).rejects.toMatchObject({ transient: false });
 });
 
+it("requires signed-out verification for the production read token, including when OAuth headers are absent", async () => {
+  const verify = vi.fn(
+    async (days: import("../src/activity.js").Day[]) => days,
+  );
+  const fetcher = vi.fn(async () => Response.json(sample()));
+  await github("test", fetcher, 5000, verify, "public-read").load(
+    username,
+    start,
+  );
+  expect(verify).toHaveBeenCalledOnce();
+  await expect(
+    github("test", fetcher, 5000, undefined, "public-read").load(
+      username,
+      start,
+    ),
+  ).rejects.toMatchObject({ transient: false });
+  const scoped = async () =>
+    Response.json(sample(), { headers: { "x-oauth-scopes": "repo" } });
+  await expect(
+    github("test", scoped, 5000, verify, "public-read").load(username, start),
+  ).rejects.toMatchObject({ transient: false });
+  expect(verify).toHaveBeenCalledOnce();
+});
+
 it("requires anonymous verification for shared public counts without accepting scoped tokens", async () => {
   const data = sample();
   data.data.user.contributionsCollection.restrictedContributionsCount = 2;

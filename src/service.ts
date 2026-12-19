@@ -14,6 +14,7 @@ export type Card = {
   stats: Stats;
   state: "live" | "stale" | "demo";
   fetchedAt: Date;
+  cacheMs?: number;
 };
 
 export const ttlMs = 15 * 60 * 1000;
@@ -27,9 +28,12 @@ const recheckMs = 2 * 60_000;
 // Once an update is due, let the next visitor check again within two minutes.
 export function cacheUntil(card: Card) {
   const fetched = card.fetchedAt.getTime();
-  if (!card.stats.publishedAt) return fetched + ttlMs;
+  if (!card.stats.publishedAt) return fetched + (card.cacheMs ?? ttlMs);
   const due = Date.parse(card.stats.publishedAt) + publishIntervalMs;
-  return Math.min(fetched + publishedTtlMs, Math.max(due, fetched + recheckMs));
+  return Math.min(
+    fetched + Math.min(publishedTtlMs, card.cacheMs ?? ttlMs),
+    Math.max(due, fetched + recheckMs),
+  );
 }
 
 // One allowed login, one cache slot. Each instance is bound to one data source.
@@ -83,6 +87,7 @@ export function createService(
   provider: ActivityProvider,
   now: () => Date = () => new Date(),
   observe: Observe = () => {},
+  cacheMs = ttlMs,
 ) {
   const guarded = createGuard(now, observe);
   const getBase = cached(
@@ -90,6 +95,7 @@ export function createService(
       stats: calculate(await guarded(() => provider.load(username, start))),
       state: provider.mode,
       fetchedAt: start,
+      cacheMs,
     }),
     now,
     observe,
@@ -113,5 +119,50 @@ export function createService(
     if (age >= maxAgeMs) throw new ProviderError(true);
     if (age >= staleAfterMs) return { ...card, state: "stale" };
     return card;
+  };
+}
+
+// Separate caches keep a GitHub calendar and its repository details together.
+// A failed detail query must not prevent the independent calendar from loading.
+export function withBackup(
+  primary: ReturnType<typeof createService>,
+  backup: ReturnType<typeof createService>,
+  now: () => Date,
+) {
+  const retryAt = { base: 0, details: 0 };
+  const previous = new Map<string, Card>();
+  return async (includeDetails = false): Promise<Card> => {
+    const key = includeDetails ? "details" : "base";
+    if (+now() >= retryAt[key]) {
+      try {
+        const card = await primary(includeDetails);
+        if (card.state === "live") {
+          previous.set(key, card);
+          return card;
+        }
+        retryAt[key] = +now() + 30_000;
+      } catch (error) {
+        if (!(error instanceof ProviderError)) throw error;
+        retryAt[key] = +now() + Math.max(30_000, error.retryAfterMs);
+      }
+    }
+    const last = previous.get(key);
+    const stale =
+      last && +now() - +last.fetchedAt < maxAgeMs
+        ? { ...last, state: "stale" as const }
+        : undefined;
+    try {
+      const saved = await backup(includeDetails);
+      if (
+        stale &&
+        saved.stats.publishedAt &&
+        +stale.fetchedAt >= Date.parse(saved.stats.publishedAt)
+      )
+        return stale;
+      return saved;
+    } catch (error) {
+      if (stale && error instanceof ProviderError) return stale;
+      throw error;
+    }
   };
 }
