@@ -2,9 +2,19 @@
 
 **Turn public GitHub activity into custom SVG cards for a profile README.**
 
-GitGlyph serves six cards and a combined dashboard for `rahulpoddar798`. [View the GitHub profile](https://github.com/rahulpoddar798). The preview below uses the dated offline example.
+GitGlyph serves six cards and a combined dashboard for [@rahulpoddar798](https://github.com/rahulpoddar798). [View the dashboard](https://rahulpoddar798.github.io/GitGlyph/) · [Check refresh status](https://github.com/rahulpoddar798/GitGlyph/actions/workflows/pages.yml) · [Offline example](examples/dashboard.svg)
 
-![Demo dashboard dated 19 December 2026](examples/dashboard.svg)
+[![Public GitHub activity dashboard](https://rahulpoddar798.github.io/GitGlyph/api/dashboard.svg)](https://rahulpoddar798.github.io/GitGlyph/)
+
+## Published cards
+
+[GitHub Actions](.github/workflows/pages.yml) generates the cards on pushes to main, on manual runs and at minutes 17 and 47 of each hour. GitHub Pages serves the resulting SVGs over HTTPS. The profile works independently of a running development server. Card dates show when the data was fetched. Scheduling delays and image caches can delay visible updates.
+
+The render job uses a short-lived read-only GitHub Actions token, checks contribution totals against the signed-out profile and parses every SVG before uploading a Pages artifact. A separate job deploys the artifact. If validation fails, Pages keeps the previous dated set. The Express API, metrics and credentials stay off the public site.
+
+Use `https://rahulpoddar798.github.io/GitGlyph/api/<name>.svg` with `stats`, `streak`, `languages`, `monthly`, `activity`, `repos` or `dashboard`. These images are for this account only.
+
+To refresh manually, select **Run workflow** on [Publish GitGlyph cards](https://github.com/rahulpoddar798/GitGlyph/actions/workflows/pages.yml) using main. [GitHub can disable scheduled workflows after 60 days of repository inactivity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). Re-enable the workflow in Actions if needed.
 
 ## Run locally
 
@@ -54,7 +64,7 @@ Run `npm.cmd run check:live` for a separate network check. It uses the selected 
 
 1. `GET /api/health` reports the process status and configured mode without contacting GitHub. `GET /api/stats?username=rahulpoddar798` checks the query before accessing the provider. Invalid queries return 400 and other accounts return 404.
 2. The calendar and monthly chart share one base snapshot. Other cards request one additional snapshot tied to the same timestamp. It fetches earlier activity in disjoint periods, together with the repository inventory. Each cache holds one result per process for 15 minutes or until the UTC date changes. Simultaneous requests share one refresh. A restart clears the cache.
-3. The configured provider supplies daily records. GitHub requests have a five-second timeout. GraphQL errors, incomplete dates and inconsistent totals fail validation.
+3. The configured provider supplies daily records. GitHub requests have a five-second timeout, extended to ten seconds for GraphQL on Actions. GraphQL errors, incomplete dates and inconsistent totals fail validation.
 4. Statistics are calculated separately from the SVG drawing code. The reporting period starts the day after the previous year's anniversary and includes today. A leap-day anniversary uses 28 February in a shorter year. Week padding has no statistical weight. Ties use the earliest peak. Commits cover the same period, pull requests count all authored public PRs and public repositories include owned forks.
 5. The HTTP response contains self-contained SVG. A transient failure can reuse a live snapshot younger than 24 hours with a **STALE** timestamp. Otherwise the service sends an unavailable card with 503 for temporary failures or 502 for rejected upstream access. Stale and error responses use `no-store`. Live mode never switches to demo data.
 

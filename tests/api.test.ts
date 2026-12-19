@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app.js";
 import { fixture } from "../src/providers/fixture.js";
-import { github } from "../src/providers/github.js";
+import { github, liveProvider } from "../src/providers/github.js";
 import { createService, ttlMs } from "../src/service.js";
 import { username, yearDates, dayMs } from "../src/activity.js";
 
@@ -60,6 +60,32 @@ function sample() {
   };
 }
 const svg = (res: request.Response) => (res.body as Buffer).toString("utf8");
+
+it("limits installation token handling to the publishing job and verifies public counts", async () => {
+  const env = {
+    GITHUB_AUTH: "actions",
+    GITHUB_ACTIONS: "true",
+    GITHUB_REPOSITORY: "rahulpoddar798/GitGlyph",
+    GITHUB_REF: "refs/heads/main",
+  };
+  expect(() => liveProvider({ ...env, GITHUB_ACTIONS: "false" })).toThrow();
+  expect(() =>
+    liveProvider({ ...env, GITHUB_REF: "refs/heads/topic" }),
+  ).toThrow();
+  expect(() =>
+    liveProvider({ ...env, GITHUB_REPOSITORY: "other/repo" }),
+  ).toThrow();
+  expect(liveProvider(env).mode).toBe("live");
+  const verify = vi.fn(
+    async (days: import("../src/activity.js").Day[]) => days,
+  );
+  const fetcher = async () => Response.json(sample());
+  await github("test", fetcher, 5000, verify, "actions").load(username, start);
+  expect(verify).toHaveBeenCalledOnce();
+  await expect(
+    github("test", fetcher, 5000, undefined, "actions").load(username, start),
+  ).rejects.toMatchObject({ transient: false });
+});
 
 it("requires anonymous verification for shared public counts without accepting scoped tokens", async () => {
   const data = sample();
