@@ -14,7 +14,7 @@ The profile embeds images from the [production API](https://gitglyph.vercel.app/
 ![GitHub contribution calendar](https://gitglyph.vercel.app/api/stats?username=rahulpoddar798)
 ```
 
-[GitHub Actions](.github/workflows/pages.yml) publishes a public data snapshot and static copies of the cards on pushes to main, on manual runs and at minutes 17 and 47 of each hour. Card dates show when the data was fetched. Scheduling delays and image caches can delay visible updates.
+[GitHub Actions](.github/workflows/pages.yml) publishes a public data snapshot and static copies of the cards on pushes to main and on manual runs. Automatic runs are scheduled at minutes 07 and 37 of each hour in UTC. [Check scheduled runs](https://github.com/rahulpoddar798/GitGlyph/actions/workflows/pages.yml?query=event%3Aschedule) separately from pushes and manual refreshes. Card dates show when the data was fetched. Scheduling delays and image caches can delay visible updates.
 
 The render job uses a short-lived read-only GitHub Actions token, checks contribution totals against the signed-out profile and parses every SVG before uploading a Pages artifact. A separate job deploys the artifact. If validation fails, Pages keeps the previous dated set.
 
