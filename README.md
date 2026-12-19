@@ -2,23 +2,29 @@
 
 **Turn public GitHub activity into custom SVG cards for a profile README.**
 
-GitGlyph serves six cards and a combined dashboard for [@rahulpoddar798](https://github.com/rahulpoddar798). [View the dashboard](https://rahulpoddar798.github.io/GitGlyph/) · [Check refresh status](https://github.com/rahulpoddar798/GitGlyph/actions/workflows/pages.yml) · [Offline example](examples/dashboard.svg)
+GitGlyph serves six cards and a combined dashboard for [@rahulpoddar798](https://github.com/rahulpoddar798). [View the dashboard](https://gitglyph.vercel.app/) · [Check refresh status](https://github.com/rahulpoddar798/GitGlyph/actions/workflows/pages.yml) · [Offline example](examples/dashboard.svg)
 
-[![Public GitHub activity dashboard](https://rahulpoddar798.github.io/GitGlyph/api/dashboard.svg)](https://rahulpoddar798.github.io/GitGlyph/)
+[![Public GitHub activity dashboard](https://gitglyph.vercel.app/api/dashboard?username=rahulpoddar798)](https://gitglyph.vercel.app/)
 
 ## Published cards
 
-[GitHub Actions](.github/workflows/pages.yml) generates the cards on pushes to main, on manual runs and at minutes 17 and 47 of each hour. GitHub Pages serves the resulting SVGs over HTTPS. The profile works independently of a running development server. Card dates show when the data was fetched. Scheduling delays and image caches can delay visible updates.
+The profile embeds images from the [production API](https://gitglyph.vercel.app/api/stats?username=rahulpoddar798). Replace `stats` with `streak`, `languages`, `monthly`, `activity`, `repos` or `dashboard` to select a different image. These routes support only this account.
 
-The render job uses a short-lived read-only GitHub Actions token, checks contribution totals against the signed-out profile and parses every SVG before uploading a Pages artifact. A separate job deploys the artifact. If validation fails, Pages keeps the previous dated set. The Express API, metrics and credentials stay off the public site.
+```markdown
+![GitHub contribution calendar](https://gitglyph.vercel.app/api/stats?username=rahulpoddar798)
+```
 
-Use `https://rahulpoddar798.github.io/GitGlyph/api/<name>.svg` with `stats`, `streak`, `languages`, `monthly`, `activity`, `repos` or `dashboard`. These images are for this account only.
+[GitHub Actions](.github/workflows/pages.yml) publishes a public data snapshot and static copies of the cards on pushes to main, on manual runs and at minutes 17 and 47 of each hour. Card dates show when the data was fetched. Scheduling delays and image caches can delay visible updates.
+
+The render job uses a short-lived read-only GitHub Actions token, checks contribution totals against the signed-out profile and parses every SVG before uploading a Pages artifact. A separate job deploys the artifact. If validation fails, Pages keeps the previous dated set.
+
+If the API is unavailable, the [static dashboard](https://rahulpoddar798.github.io/GitGlyph/) and `https://rahulpoddar798.github.io/GitGlyph/api/<name>.svg` remain available on GitHub Pages. To switch the profile back, replace each API image URL in the profile README with the corresponding static URL.
 
 To refresh manually, select **Run workflow** on [Publish GitGlyph cards](https://github.com/rahulpoddar798/GitGlyph/actions/workflows/pages.yml) using main. [GitHub can disable scheduled workflows after 60 days of repository inactivity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). Re-enable the workflow in Actions if needed.
 
 ## Request-time renderer
 
-The Vercel Express entry point in `index.ts` accepts the same card routes and username as the local API. It reads the [validated public snapshot](https://rahulpoddar798.github.io/GitGlyph/api/snapshot.json) published alongside the SVGs. It calculates statistics and renders SVG on demand. No GitHub credential is needed by this function. Its root URL opens the dashboard and its metrics endpoint is disabled.
+Vercel builds the Express entry point in `index.ts` from this repository. It reads the [validated public snapshot](https://rahulpoddar798.github.io/GitGlyph/api/snapshot.json) published alongside the SVGs. It calculates statistics and renders SVG on demand. No GitHub credential is needed by this function. The [health endpoint](https://gitglyph.vercel.app/api/health) reports process health. Check the timestamp on a card to verify data freshness. The hosted metrics endpoint is disabled.
 
 The public snapshot contains the original observation time, daily counts, public totals, streaks, language shares and four recent public commit summaries. Cached renderings keep that observation time. At 90 minutes the response is labeled stale. At 24 hours the renderer returns an unavailable card. GitHub Pages continues serving the last successful dated files independently.
 
