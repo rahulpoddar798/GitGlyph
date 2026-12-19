@@ -45,6 +45,35 @@ it("renders a public snapshot on demand with its original date and no metrics", 
   now = new Date(+time + dayMs);
   await request(app).get(endpoint).expect(503);
 });
+it("rechecks an overdue publication and recovers both caches after a delayed run", async () => {
+  const data = await input();
+  const minutes = (n: number) => new Date(+time + n * 60_000);
+  const load = vi.fn<typeof fetch>(async () => Response.json(data));
+  let now = minutes(25);
+  const app = createApp(published(load), () => now, { hosted: true });
+  const stats = "/api/stats?username=" + username;
+  await request(app)
+    .get(endpoint)
+    .expect("Cache-Control", "public, max-age=300");
+  now = minutes(30);
+  await request(app)
+    .get(stats)
+    .expect("Cache-Control", "public, max-age=120")
+    .expect("Vercel-CDN-Cache-Control", "public, s-maxage=120");
+  now = minutes(90);
+  await request(app).get(endpoint).expect("Cache-Control", "no-store");
+  now = minutes(91);
+  data.publishedAt = now.toISOString();
+  await request(app).get(stats).expect("Cache-Control", "no-store");
+  expect(load).toHaveBeenCalledTimes(3);
+  now = minutes(92);
+  for (const path of [endpoint, stats]) {
+    const res = await request(app).get(path).expect(200);
+    expect(res.body.toString()).toContain("AS OF · 2026-12-19 11:31 UTC");
+  }
+  expect(load).toHaveBeenCalledTimes(4);
+});
+
 it("fails closed on missing, inconsistent or unexpected source data", async () => {
   const data = await input();
   for (const altered of [

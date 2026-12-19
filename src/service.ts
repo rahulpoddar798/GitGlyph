@@ -18,6 +18,18 @@ export type Card = {
 
 export const ttlMs = 15 * 60 * 1000;
 const maxAgeMs = 24 * 60 * 60 * 1000;
+export const staleAfterMs = 90 * 60_000;
+const publishIntervalMs = 30 * 60_000;
+const recheckMs = 2 * 60_000;
+
+// A cold start can read an old snapshot just before the next publish.
+// Once an update is due, let the next visitor check again within two minutes.
+export function cacheUntil(card: Card) {
+  const fetched = card.fetchedAt.getTime();
+  if (!card.stats.publishedAt) return fetched + ttlMs;
+  const due = Date.parse(card.stats.publishedAt) + publishIntervalMs;
+  return Math.min(fetched + ttlMs, Math.max(due, fetched + recheckMs));
+}
 
 // One allowed login, one cache slot. Each instance is bound to one data source.
 function cached(
@@ -53,7 +65,7 @@ function cached(
     if (
       lastGood &&
       isoDay(lastGood.fetchedAt) === isoDay(start) &&
-      start.getTime() - lastGood.fetchedAt.getTime() < ttlMs
+      start.getTime() < cacheUntil(lastGood)
     ) {
       observe("hit");
       return lastGood;
@@ -98,7 +110,7 @@ export function createService(
     if (!card.stats.publishedAt) return card;
     const age = now().getTime() - Date.parse(card.stats.publishedAt);
     if (age >= maxAgeMs) throw new ProviderError(true);
-    if (age >= 90 * 60000) return { ...card, state: "stale" };
+    if (age >= staleAfterMs) return { ...card, state: "stale" };
     return card;
   };
 }

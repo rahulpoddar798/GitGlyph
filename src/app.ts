@@ -1,7 +1,12 @@
 import express from "express";
 import { z } from "zod";
 import { type ActivityProvider, username, ProviderError } from "./activity.js";
-import { createService, ttlMs, type Card } from "./service.js";
+import {
+  cacheUntil,
+  createService,
+  staleAfterMs,
+  type Card,
+} from "./service.js";
 import { monitor, type Options } from "./monitor.js";
 import { cards } from "./renderers/dashboard.js";
 import { unavailable } from "./renderers/activity.js";
@@ -70,9 +75,9 @@ export function createApp(
           const remaining = Math.min(
             midnight - +time,
             card.stats.publishedAt
-              ? Date.parse(card.stats.publishedAt) + 90 * 60000 - +time
+              ? Date.parse(card.stats.publishedAt) + staleAfterMs - +time
               : Infinity,
-            ttlMs - (+time - card.fetchedAt.getTime()),
+            cacheUntil(card) - +time,
           );
           if (options.hosted)
             res.set(
