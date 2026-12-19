@@ -20,6 +20,7 @@ export const ttlMs = 15 * 60 * 1000;
 const maxAgeMs = 24 * 60 * 60 * 1000;
 export const staleAfterMs = 90 * 60_000;
 const publishIntervalMs = 30 * 60_000;
+const publishedTtlMs = 5 * 60_000;
 const recheckMs = 2 * 60_000;
 
 // A cold start can read an old snapshot just before the next publish.
@@ -28,7 +29,7 @@ export function cacheUntil(card: Card) {
   const fetched = card.fetchedAt.getTime();
   if (!card.stats.publishedAt) return fetched + ttlMs;
   const due = Date.parse(card.stats.publishedAt) + publishIntervalMs;
-  return Math.min(fetched + ttlMs, Math.max(due, fetched + recheckMs));
+  return Math.min(fetched + publishedTtlMs, Math.max(due, fetched + recheckMs));
 }
 
 // One allowed login, one cache slot. Each instance is bound to one data source.

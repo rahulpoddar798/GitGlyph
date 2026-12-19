@@ -30,6 +30,7 @@ it("renders a public snapshot on demand with its original date and no metrics", 
   const svg = await request(app)
     .get(endpoint)
     .expect(200)
+    .expect("Cache-Control", "public, max-age=300")
     .expect("Vercel-CDN-Cache-Control", "public, s-maxage=300");
   expect(svg.body.toString()).toContain("AS OF · 2026-12-19 10:00 UTC");
   await request(app)
@@ -49,12 +50,12 @@ it("rechecks an overdue publication and recovers both caches after a delayed run
   const data = await input();
   const minutes = (n: number) => new Date(+time + n * 60_000);
   const load = vi.fn<typeof fetch>(async () => Response.json(data));
-  let now = minutes(25);
+  let now = minutes(27);
   const app = createApp(published(load), () => now, { hosted: true });
   const stats = "/api/stats?username=" + username;
   await request(app)
     .get(endpoint)
-    .expect("Cache-Control", "public, max-age=300");
+    .expect("Cache-Control", "public, max-age=180");
   now = minutes(30);
   await request(app)
     .get(stats)
