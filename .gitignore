@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+coverage/
+.vercel/
+local-only/
+site/
+reference/generator/profile/
+reference/generator/preview.svg

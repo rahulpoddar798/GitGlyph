@@ -1,0 +1,95 @@
+# GitGlyph
+
+**Turn public GitHub activity into custom SVG cards for a profile README.**
+
+GitGlyph serves six cards and a combined dashboard for `rahulpoddar798`. [View the GitHub profile](https://github.com/rahulpoddar798). The preview below uses the dated offline example.
+
+![Demo dashboard dated 19 December 2026](examples/dashboard.svg)
+
+## Run locally
+
+Use Node.js 22.13 or newer and npm. Run these commands in PowerShell from the workspace root.
+
+~~~powershell
+npm.cmd ci
+npm.cmd run dev
+~~~
+
+Open the [dashboard](http://127.0.0.1:3000/api/dashboard?username=rahulpoddar798) or [health endpoint](http://127.0.0.1:3000/api/health). Stop the server with Ctrl+C. To run compiled JavaScript, use `npm.cmd run build` followed by `npm.cmd start`. The server binds to loopback only.
+
+The default mode is `demo`. After dependency installation, it works offline without a token. To regenerate the demo without starting a server, run the following.
+
+~~~powershell
+npm.cmd run example
+Start-Process .\examples\dashboard.svg
+~~~
+
+## Cards and reporting periods
+
+Each image accepts the same query, `?username=rahulpoddar798`.
+
+| Endpoint | What it shows |
+| --- | --- |
+| [stats](http://127.0.0.1:3000/api/stats?username=rahulpoddar798) | Rolling 12-month contribution calendar and commits, total public PRs and owned public repositories |
+| [monthly](http://127.0.0.1:3000/api/monthly?username=rahulpoddar798) | Calendar year through the date on the card |
+| [streak](http://127.0.0.1:3000/api/streak?username=rahulpoddar798) | Lifetime contributions and consecutive active UTC dates since account creation. The current streak ends today and is zero if today is inactive. |
+| [languages](http://127.0.0.1:3000/api/languages?username=rahulpoddar798) | Language bytes summed across owned public non-forks. Zero-byte entries are excluded. More than six languages are grouped as the top five plus Other. |
+| [activity](http://127.0.0.1:3000/api/activity?username=rahulpoddar798) | Latest authored default-branch commit per owned public repository, including forks, sorted by commit date and limited to four repositories |
+| [repos](http://127.0.0.1:3000/api/repos?username=rahulpoddar798) | Original and forked public repositories, plus stars and forks received by originals |
+
+In demo mode the lifetime total, language percentages and recent activity descriptions are dated reference values. Daily records cover only the rolling year. The extra repository counts use a public inventory captured on 19 December 2026. Demo mode makes no network calls.
+
+## Live mode
+
+Copy `.env.example` to `.env` if the latter does not already exist. Set `DATA_MODE=live` and choose one of the following methods, then restart the server.
+
+- **Local GitHub CLI** — Set `GITHUB_AUTH=cli` and leave `GITHUB_TOKEN` empty. The server runs fixed read-only GraphQL queries via an existing authenticated `gh` installation. The credential stays with the CLI. GitGlyph checks the [OAuth scope header](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps) and rejects missing headers or scopes outside `gist`, `read:org` and `repo`. In particular, it rejects `read:user` and `user` because of [GitHub's contribution visibility rules](https://docs.github.com/en/graphql/reference/users#contributionscollection).
+- **Dedicated token** — Set `GITHUB_AUTH=token` and supply an unscoped classic token in the server environment or the ignored local file. This mode requires an explicitly empty scope header and verifies the daily counts against the signed-out calendar. Never put a credential in a URL, client, log or tracked file.
+
+Both live configurations use the dates and daily counts visible on the signed-out GitHub contribution calendar, including any anonymized counts the user has chosen to display publicly. The provider checks the rolling and historical totals against GraphQL. The two views can assign activity to adjacent dates. GitGlyph never requests private repository names or private commit text. The signed-out HTML may change. Missing data triggers the stale or unavailable response, and mismatched totals are rejected.
+
+Run `npm.cmd run check:live` for a separate network check. It uses the selected authentication method regardless of the server mode, validates the daily sums against GitHub, parses each SVG and prints the date range and public totals. The demo numbers are only regression expectations.
+
+## Request flow
+
+1. `GET /api/health` reports the process status and configured mode without contacting GitHub. `GET /api/stats?username=rahulpoddar798` checks the query before accessing the provider. Invalid queries return 400 and other accounts return 404.
+2. The calendar and monthly chart share one base snapshot. Other cards request one additional snapshot tied to the same timestamp. It fetches earlier activity in disjoint periods, together with the repository inventory. Each cache holds one result per process for 15 minutes or until the UTC date changes. Simultaneous requests share one refresh. A restart clears the cache.
+3. The configured provider supplies daily records. GitHub requests have a five-second timeout. GraphQL errors, incomplete dates and inconsistent totals fail validation.
+4. Statistics are calculated separately from the SVG drawing code. The reporting period starts the day after the previous year's anniversary and includes today. A leap-day anniversary uses 28 February in a shorter year. Week padding has no statistical weight. Ties use the earliest peak. Commits cover the same period, pull requests count all authored public PRs and public repositories include owned forks.
+5. The HTTP response contains self-contained SVG. A transient failure can reuse a live snapshot younger than 24 hours with a **STALE** timestamp. Otherwise the service sends an unavailable card with 503 for temporary failures or 502 for rejected upstream access. Stale and error responses use `no-store`. Live mode never switches to demo data.
+
+The repository query covers up to 100 public repositories and 100 languages per repository. It verifies repository and byte totals before displaying results. Incomplete inventory data causes the detailed cards to fall back or report unavailability. The base calendar and monthly chart remain independent.
+
+## Operating the local API
+
+The default limit is 120 requests per socket IP per fixed 60-second window across all image routes. Change `REQUESTS_PER_MINUTE` to tune it. The server ignores forwarding headers. Health and [metrics](http://127.0.0.1:3000/api/metrics) remain accessible during throttling. Requests over 512 URL characters return 414. Client throttling returns 429 and a `Retry-After` delay in seconds.
+
+Each successful snapshot reuses its rendered SVGs. Responses expire with their source snapshot or at UTC midnight. A transport or server failure within 2.5 seconds can trigger one shared retry after a random 100–300 ms delay. Invalid data and authorization errors never trigger that retry. Upstream throttling pauses both caches' refreshes until the later of the [GitHub reset and retry hints](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api), defaulting to 60 seconds if no valid delay is available.
+
+The server writes one JSON record per completed request. Use `X-Request-ID` to match a response with its log. Only the server-generated ID, fixed route, timestamp, status, state and elapsed milliseconds are logged. The local metrics endpoint returns cumulative counts since startup.
+
+| Counter | Meaning |
+| --- | --- |
+| requests, rejected, errors, stale | Completed requests, local 429s, 5xx responses and stale cards |
+| hit, joined | Fresh snapshot hits and callers sharing a pending refresh |
+| refresh, failure, retry | Provider attempts, failed attempts and scheduled retries |
+| limited, cooldown | Upstream throttle responses and attempts blocked during a pause |
+
+For repeated stale or unavailable cards, check the counters, then run `npm.cmd run check:live` once any cooldown ends. Check the configured authentication method and public calendar availability. The health endpoint reports process health only. Ctrl+C or SIGTERM stops accepting new connections and allows up to 25 seconds for active requests.
+
+## Verification
+
+~~~powershell
+npm.cmd run verify
+npm.cmd audit --omit=dev --audit-level=high
+~~~
+
+`verify` runs formatting checks, type checking, Vitest, the build, example generation and `npm.cmd run test:load`. The load test starts an isolated demo server on a random loopback port, requests each of the seven SVG routes 100 times at concurrency 24 and checks that the next request is throttled. Timings describe local cached responses only.
+
+The [CI workflow](.github/workflows/ci.yml) installs from the lockfile, runs verification, checks generated examples and audits production dependencies. It has read-only repository permissions and no deployment step. It does not use live credentials.
+
+### Running the API outside GitHub Pages
+
+The standalone API binds to loopback. Keep one process for a single account. Before scaling beyond one instance, share snapshot storage, refresh coordination, quota cooldowns and client limits to avoid multiplying upstream requests. For public hosting, test a dedicated unscoped token on the target runtime, restrict metrics at the network boundary and configure client IP handling for the actual proxy. Verify public HTTPS, GitHub image caching, layout and fallback behavior before changing any profile links.
+
+Vitest uses local HTTP requests and simulated GitHub responses. It compares the demo's grid and labels with the reference SVG, including 148 contributions over 22 active days, 50 in May and a peak of 40 on 23 September. The [icon credits](licenses/CREDITS.txt) and [license](licenses/DEVICON-LICENSE.txt) accompany the extracted GitHub mark.

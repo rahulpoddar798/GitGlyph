@@ -1,0 +1,2 @@
+Technology icons from Devicon (https://github.com/devicons/devicon, MIT, see DEVICON-LICENSE.txt) and Simple Icons (https://simpleicons.org/, CC0). Brand marks belong to their respective owners.
+GitHub calendar and profile statistics transcribed on 19 December 2026 from the public profile, GitHub Stats Extended, and GitHub Streak Stats. Language percentages are rounded as displayed. Repository activity includes work in forks. LeetCode data from the public profile linked in README.md. Graphics are snapshots and do not automatically refresh.

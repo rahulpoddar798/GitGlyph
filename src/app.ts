@@ -1,0 +1,96 @@
+import express from "express";
+import { z } from "zod";
+import { type ActivityProvider, username, ProviderError } from "./activity.js";
+import { createService, ttlMs, type Card } from "./service.js";
+import { monitor, type Options } from "./monitor.js";
+import { cards } from "./renderers/dashboard.js";
+import { unavailable } from "./renderers/activity.js";
+
+const input = z.strictObject({
+  username: z
+    .string()
+    .max(39)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/i),
+});
+
+export function createApp(
+  provider: ActivityProvider,
+  now = () => new Date(),
+  options: Options = {},
+) {
+  const app = express();
+  const monitoring = monitor(now, options);
+  const getCard = createService(provider, now, monitoring.observe);
+  const rendered = new WeakMap<Card, Map<string, string>>();
+  app.disable("x-powered-by");
+  app.disable("etag");
+  app.use(monitoring.track);
+  app.use((req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    res.set("X-Content-Type-Options", "nosniff");
+    res.set(
+      "Content-Security-Policy",
+      "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    );
+    res.set("Referrer-Policy", "no-referrer");
+    if (req.url.length > 512)
+      return res.status(414).json({ error: "URI too long" });
+    next();
+  });
+  app.get("/api/health", (_req, res) => {
+    res.json({ status: "ok", mode: provider.mode });
+  });
+  app.get("/api/metrics", monitoring.metrics);
+  app.use(monitoring.limit);
+  for (const [name, render] of Object.entries(cards))
+    app.get("/api/" + name, async (req, res) => {
+      const parsed = input.safeParse(req.query);
+      if (!parsed.success)
+        return res.status(400).json({ error: "Invalid username or query" });
+      if (parsed.data.username !== username)
+        return res.status(404).json({ error: "Unsupported username" });
+      res.type("image/svg+xml");
+      try {
+        const card = await getCard(name !== "stats" && name !== "monthly");
+        res.locals.state = card.state;
+        const images = rendered.get(card) ?? new Map<string, string>();
+        let svg = images.get(name);
+        if (!svg) {
+          svg = render(card);
+          images.set(name, svg);
+          rendered.set(card, images);
+        }
+        if (card.state !== "stale") {
+          const time = now();
+          const midnight = Date.UTC(
+            time.getUTCFullYear(),
+            time.getUTCMonth(),
+            time.getUTCDate() + 1,
+          );
+          const remaining = Math.min(
+            midnight - +time,
+            ttlMs - (+time - card.fetchedAt.getTime()),
+          );
+          res.set(
+            "Cache-Control",
+            "public, max-age=" + Math.max(0, Math.floor(remaining / 1000)),
+          );
+        }
+        return res.send(svg);
+      } catch (error) {
+        res.locals.state = "unavailable";
+        if (error instanceof ProviderError && error.retryAfterMs > 0)
+          res.set("Retry-After", String(Math.ceil(error.retryAfterMs / 1000)));
+        const status =
+          error instanceof ProviderError ? (error.transient ? 503 : 502) : 500;
+        return res
+          .status(status)
+          .set("Cache-Control", "no-store")
+          .send(unavailable());
+      }
+    });
+  app.use((_req, res) => {
+    res.status(404).json({ error: "Unknown endpoint" });
+  });
+  return app;
+}
