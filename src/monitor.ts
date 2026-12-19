@@ -3,13 +3,14 @@ import type { ServiceEvent } from "./reliability.js";
 import { randomUUID } from "node:crypto";
 
 export type Options = {
+  hosted?: boolean;
   requestsPerMinute?: number;
   log?: (record: Record<string, unknown>) => void;
 };
 
 export function monitor(
   now: () => Date,
-  { requestsPerMinute = 120, log }: Options,
+  { requestsPerMinute = 120, log, hosted }: Options,
 ) {
   const counts = {
     requests: 0,
@@ -49,7 +50,7 @@ export function monitor(
     });
     next();
   };
-  // Use the socket address, never a client-supplied forwarding header.
+  // Only the Vercel entry point accepts the platform-supplied address.
   const buckets = new Map<string, number>();
   let reset = 0;
   const limit: RequestHandler = (req, res, next) => {
@@ -58,7 +59,10 @@ export function monitor(
       buckets.clear();
       reset = time + 60_000;
     }
-    const address = req.socket.remoteAddress ?? "unknown";
+    const address =
+      (hosted ? req.get("x-real-ip") : undefined) ??
+      req.socket.remoteAddress ??
+      "unknown";
     const key =
       buckets.has(address) || buckets.size < 4096 ? address : "overflow";
     const used = buckets.get(key) ?? 0;

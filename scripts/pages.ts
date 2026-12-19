@@ -4,6 +4,7 @@ import { liveProvider } from "../src/providers/github.js";
 import { cards } from "../src/renderers/dashboard.js";
 import { createService } from "../src/service.js";
 import { username } from "../src/activity.js";
+import { serializePublicCard } from "../src/providers/published.js";
 
 const card = await createService(liveProvider())(true);
 if (card.state !== "live" || !card.details)
@@ -24,6 +25,10 @@ const labels = {
   repos: "Public repositories",
 };
 await mkdir("site/api", { recursive: true });
+const snapshot = serializePublicCard(card);
+if (process.env.GITHUB_TOKEN && snapshot.includes(process.env.GITHUB_TOKEN))
+  throw Error("Unexpected snapshot content");
+await writeFile("site/api/snapshot.json", snapshot);
 for (const [key, render] of Object.entries(cards)) {
   const svg = render(card).replaceAll("LIVE · ", "AS OF · ");
   if (

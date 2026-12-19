@@ -93,6 +93,12 @@ export function createService(
     now,
     observe,
   );
-  return (includeDetails = false) =>
-    includeDetails ? getDetails() : getBase();
+  return async (includeDetails = false): Promise<Card> => {
+    const card = await (includeDetails ? getDetails() : getBase());
+    if (!card.stats.publishedAt) return card;
+    const age = now().getTime() - Date.parse(card.stats.publishedAt);
+    if (age >= maxAgeMs) throw new ProviderError(true);
+    if (age >= 90 * 60000) return { ...card, state: "stale" };
+    return card;
+  };
 }

@@ -9,6 +9,8 @@ export const dailyRecord = z.object({
 });
 export type Day = z.infer<typeof dailyRecord>;
 export type Snapshot = {
+  publishedAt?: string;
+  details?: Details;
   account?: { id: string; created: string };
   days: Day[];
   commits: number;

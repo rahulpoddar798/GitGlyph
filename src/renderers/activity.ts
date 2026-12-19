@@ -116,9 +116,11 @@ export function stamp(card: Card) {
         .toUpperCase()
     );
   }
-  const time = card.fetchedAt.toISOString();
+  const time = card.stats.publishedAt ?? card.fetchedAt.toISOString();
   return (
-    card.state.toUpperCase() +
+    (card.state === "live" && card.stats.publishedAt
+      ? "AS OF"
+      : card.state.toUpperCase()) +
     " · " +
     time.slice(0, 10) +
     " " +

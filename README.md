@@ -16,6 +16,12 @@ Use `https://rahulpoddar798.github.io/GitGlyph/api/<name>.svg` with `stats`, `st
 
 To refresh manually, select **Run workflow** on [Publish GitGlyph cards](https://github.com/rahulpoddar798/GitGlyph/actions/workflows/pages.yml) using main. [GitHub can disable scheduled workflows after 60 days of repository inactivity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). Re-enable the workflow in Actions if needed.
 
+## Request-time renderer
+
+The Vercel Express entry point in `index.ts` accepts the same card routes and username as the local API. It reads the [validated public snapshot](https://rahulpoddar798.github.io/GitGlyph/api/snapshot.json) published alongside the SVGs. It calculates statistics and renders SVG on demand. No GitHub credential is needed by this function. Its root URL opens the dashboard and its metrics endpoint is disabled.
+
+The public snapshot contains the original observation time, daily counts, public totals, streaks, language shares and four recent public commit summaries. Cached renderings keep that observation time. At 90 minutes the response is labeled stale. At 24 hours the renderer returns an unavailable card. GitHub Pages continues serving the last successful dated files independently.
+
 ## Run locally
 
 Use Node.js 22.13 or newer and npm. Run these commands in PowerShell from the workspace root.

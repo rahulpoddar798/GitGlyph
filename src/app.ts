@@ -40,7 +40,7 @@ export function createApp(
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok", mode: provider.mode });
   });
-  app.get("/api/metrics", monitoring.metrics);
+  if (!options.hosted) app.get("/api/metrics", monitoring.metrics);
   app.use(monitoring.limit);
   for (const [name, render] of Object.entries(cards))
     app.get("/api/" + name, async (req, res) => {
@@ -69,8 +69,17 @@ export function createApp(
           );
           const remaining = Math.min(
             midnight - +time,
+            card.stats.publishedAt
+              ? Date.parse(card.stats.publishedAt) + 90 * 60000 - +time
+              : Infinity,
             ttlMs - (+time - card.fetchedAt.getTime()),
           );
+          if (options.hosted)
+            res.set(
+              "Vercel-CDN-Cache-Control",
+              "public, s-maxage=" +
+                Math.min(300, Math.max(0, Math.floor(remaining / 1000))),
+            );
           res.set(
             "Cache-Control",
             "public, max-age=" + Math.max(0, Math.floor(remaining / 1000)),

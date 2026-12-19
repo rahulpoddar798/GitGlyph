@@ -1,0 +1,12 @@
+.env*
+local-only
+.github
+site
+reference
+tests
+scripts
+examples
+HANDOFF.md
+AGENTS.md
+dist
+coverage
