@@ -1,98 +1,133 @@
-# GitGlyph
+<h1 align="center">GitGlyph</h1>
 
-Show your **GitHub contributions and LeetCode progress** in your GitHub README. Enter your public usernames once and GitGlyph generates SVG images that refresh when people view them. No sign-in, token, fork or GitHub Action required.
+<p align="center">
+  Add GitHub contributions and LeetCode progress to your profile README with a few lines of Markdown.
+</p>
 
-**[Build your cards →](https://gitglyph.vercel.app/builder)** · [All nine cards](#choose-a-card) · [Self-host](docs/running.md) · [Contribute](CONTRIBUTING.md) · [Apache 2.0](LICENSE)
+<p align="center">
+  <strong><a href="https://gitglyph.vercel.app/builder">Build your cards →</a></strong>
+  &nbsp; · &nbsp; <a href="#quick-start">Quick start</a>
+  &nbsp; · &nbsp; <a href="#choose-a-card">Card gallery</a>
+  &nbsp; · &nbsp; <a href="docs/running.md">Self-host</a>
+</p>
 
-[![Example GitHub contribution calendar for torvalds](https://gitglyph.vercel.app/api/stats?username=torvalds)](https://gitglyph.vercel.app/builder?github=torvalds)
+<p align="center">
+  <img src="examples/readme/stats.svg" width="98%" alt="Demo GitHub calendar with daily contributions, active days and streaks">
+  <br>
+  <img src="examples/readme/leetcode.svg" width="48%" alt="Demo LeetCode card showing 256 problems solved by difficulty">
+  <img src="examples/readme/practice.svg" width="48%" alt="Demo LeetCode card showing practice days, streaks, contest rating and badges">
+</p>
 
-<a href="https://gitglyph.vercel.app/builder?leetcode=rahul_kumar000"><img src="https://gitglyph.vercel.app/api/leetcode?username=rahul_kumar000" width="48%" alt="LeetCode solved problems for rahul_kumar000"></a>
-<a href="https://gitglyph.vercel.app/builder?leetcode=rahul_kumar000"><img src="https://gitglyph.vercel.app/api/practice?username=rahul_kumar000" width="48%" alt="LeetCode practice and contests for rahul_kumar000"></a>
+<p align="center"><em>All previews use fictional usernames and sample data. Your cards use your public stats.</em></p>
 
-*The GitHub and LeetCode examples above use different public accounts. Click a card to edit its example.*
+## Quick start
 
-## Add cards to your profile
+The hosted service needs only a public username. You can use either platform or both. No sign-in, access token, fork or scheduled workflow is required.
 
-1. Open the [card builder](https://gitglyph.vercel.app/builder). Enter your GitHub username, your LeetCode username or both. Use the handles without `@` or a profile URL.
-2. Choose the cards, select **Preview cards** and check that your stats appear. Choose **Copy Markdown**.
-3. On GitHub, open the public repository named exactly like your GitHub username. For example, `octocat` would open `octocat/octocat`. [Create a profile README](https://docs.github.com/en/account-and-profile/how-tos/profile-customization/managing-your-profile-readme) if you need one.
-4. Paste the Markdown into the root `README.md`, outside any code block. Preview and commit the change. The same images work in a project README.
+1. **[Open the card builder](https://gitglyph.vercel.app/builder)** and enter your usernames without the `@` prefix.
+2. **Choose your cards.** Select **Preview cards**, check your stats, then select **Copy Markdown**.
+3. **Paste the Markdown** into your repository’s `README.md`, outside any code block. Preview your changes and commit.
 
-### Copy and edit by hand
+For a GitHub profile, use the public repository that matches your username. For example, the fictional user `demo-dev` would edit `demo-dev/demo-dev/README.md`. [Learn how to create a profile README](https://docs.github.com/en/account-and-profile/how-tos/profile-customization/managing-your-profile-readme).
 
-Replace `YOUR-GITHUB-USERNAME` and `YOUR_LEETCODE_USERNAME` separately. Keep only the lines you want. The dashboard includes all six GitHub panels.
+## Copy a layout
 
-```markdown
-![My GitHub dashboard](https://gitglyph.vercel.app/api/dashboard?username=YOUR-GITHUB-USERNAME)
+### GitHub and LeetCode together
 
-![My LeetCode progress](https://gitglyph.vercel.app/api/leetcode?username=YOUR_LEETCODE_USERNAME)
-
-![My LeetCode practice and contests](https://gitglyph.vercel.app/api/practice?username=YOUR_LEETCODE_USERNAME)
-```
-
-<details>
-<summary>Place the two LeetCode cards side by side</summary>
+Paste this HTML into your README to match the preview above. Replace `YOUR-GITHUB-USERNAME` once and `YOUR_LEETCODE_USERNAME` twice. The two handles can be different.
 
 ```html
 <p align="center">
-  <img width="48%" alt="Solved by difficulty" src="https://gitglyph.vercel.app/api/leetcode?username=YOUR_LEETCODE_USERNAME">
-  <img width="48%" alt="Practice and contests" src="https://gitglyph.vercel.app/api/practice?username=YOUR_LEETCODE_USERNAME">
+  <img width="98%" src="https://gitglyph.vercel.app/api/stats?username=YOUR-GITHUB-USERNAME" alt="GitHub contribution calendar">
+  <br>
+  <img width="48%" src="https://gitglyph.vercel.app/api/leetcode?username=YOUR_LEETCODE_USERNAME" alt="LeetCode problems solved by difficulty">
+  <img width="48%" src="https://gitglyph.vercel.app/api/practice?username=YOUR_LEETCODE_USERNAME" alt="LeetCode practice and contests">
 </p>
 ```
 
-</details>
+### GitHub dashboard
+
+Use this single image for all six GitHub panels. [Preview the full dashboard](examples/readme/dashboard.svg).
+
+```markdown
+![GitHub activity dashboard](https://gitglyph.vercel.app/api/dashboard?username=YOUR-GITHUB-USERNAME)
+```
+
+### LeetCode cards
+
+Keep either image or both.
+
+```markdown
+![LeetCode problems solved](https://gitglyph.vercel.app/api/leetcode?username=YOUR_LEETCODE_USERNAME)
+
+![LeetCode practice and contests](https://gitglyph.vercel.app/api/practice?username=YOUR_LEETCODE_USERNAME)
+```
 
 ## Choose a card
 
-Each link opens a working example. Change the last part of the path to select a card. Each image accepts exactly one query parameter, `username`.
+Click a card name to preview it. To switch cards, replace the path in the image URL and keep `?username=` followed by the handle for that platform.
 
-| GitHub card | What it measures |
+| GitHub preview | Path | What you’ll see |
+| --- | --- | --- |
+| [Calendar](examples/readme/stats.svg) | `/api/stats` | Daily contributions, active days, best day and streaks over 12 months |
+| [Streaks](examples/readme/streak.svg) | `/api/streak` | Current and longest runs of active days over 12 months |
+| [Monthly chart](examples/readme/monthly.svg) | `/api/monthly` | Contributions by month since January |
+| [Languages](examples/readme/languages.svg) | `/api/languages` | Share of original repositories by primary language |
+| [Recent activity](examples/readme/activity.svg) | `/api/activity` | The four repositories with the most recent pushes |
+| [Repositories](examples/readme/repos.svg) | `/api/repos` | Owned repositories split by type, plus stars and forks received by originals |
+| [Dashboard](examples/readme/dashboard.svg) | `/api/dashboard` | All six panels in one SVG |
+
+Repository cards cover up to **100 public repositories you own**, ordered by the latest push from any contributor. Each original repository with a primary language gets one vote in the language chart. Streaks use UTC dates and reset to zero if today has no contributions.
+
+| LeetCode preview | Path | What you’ll see |
+| --- | --- | --- |
+| [Problems solved](examples/readme/leetcode.svg) | `/api/leetcode` | Total distinct problems solved and the Easy, Medium and Hard breakdown |
+| [Practice and contests](examples/readme/practice.svg) | `/api/practice` | Submissions, active days and longest streak over 12 months, plus available contest stats and current-year badges |
+
+Repeated attempts count toward submissions. Solving the same problem twice counts once toward problems solved. A dash means the provider omitted that value.
+
+## How updates work
+
+Once you commit the image links, you can leave your README alone. GitGlyph checks for updates **on demand**. It reuses a result for up to 15 minutes, then checks again on the next request. Upstream services and [GitHub’s image proxy](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-anonymized-urls) can delay what you see.
+
+| Label | Meaning |
 | --- | --- |
-| [`/api/stats`](https://gitglyph.vercel.app/api/stats?username=torvalds) | Daily contributions, active days, peak count and streaks over the last 12 months |
-| [`/api/monthly`](https://gitglyph.vercel.app/api/monthly?username=torvalds) | Contributions by month in the current calendar year |
-| [`/api/streak`](https://gitglyph.vercel.app/api/streak?username=torvalds) | Total contributions, current streak through today UTC and longest streak in the last 12 months |
-| [`/api/repos`](https://gitglyph.vercel.app/api/repos?username=torvalds) | Owned public repositories, originals, forks and stars and forks received by originals |
-| [`/api/languages`](https://gitglyph.vercel.app/api/languages?username=torvalds) | Share of original repositories by primary language, excluding those without one |
-| [`/api/activity`](https://gitglyph.vercel.app/api/activity?username=torvalds) | Four most recently pushed repositories, including forks. A push may come from any contributor. |
-| [`/api/dashboard`](https://gitglyph.vercel.app/api/dashboard?username=torvalds) | All six GitHub panels in one SVG |
-
-GitGlyph uses the signed-out GitHub calendar and up to **100 owned public repositories**, ordered by latest push, from [GitHub’s REST API](https://docs.github.com/en/rest/repos/repos#list-repositories-for-a-user). A language gets one vote per repository. A day without contributions ends the current streak. The maintainer’s existing GitHub cards keep their [separate published data and historical metrics](docs/running.md#maintainer-publication).
-
-| LeetCode card | What it measures |
-| --- | --- |
-| [`/api/leetcode`](https://gitglyph.vercel.app/api/leetcode?username=rahul_kumar000) | Total solved and difficulty split across Easy, Medium and Hard |
-| [`/api/practice`](https://gitglyph.vercel.app/api/practice?username=rahul_kumar000) | Submissions, active days and longest streak over 12 months, plus available contest rating, participation and current-year day badges |
-
-Submissions include repeated attempts. The solved count tracks distinct problems. A dash means the source omitted a value. The practice card can be unavailable even when the solved card works.
-
-## When will my stats change?
-
-GitGlyph checks for updates **on demand**. A visit can reuse a result for 15 minutes. The next request after expiry fetches fresh data. Separate server instances can refresh at different times. Upstream providers and [GitHub’s image proxy](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-anonymized-urls) can add delays. You can leave your README unchanged after solving a problem.
-
-| Card label | Meaning |
-| --- | --- |
-| **LIVE** | A recent public result. The time is in UTC. |
-| **AS OF** | A dated snapshot or an older provider response. |
-| **STALE** | An older successful result for this same handle. Live lookups can reuse it for up to a day after a temporary failure. |
-| **DEMO** | A dated offline example. Failed live lookups never use demo values. |
+| **LIVE** | A recent public result, with a UTC timestamp |
+| **AS OF** | A saved snapshot or an older response from the provider |
+| **STALE** | A previous result for the same account, reused for up to a day after a temporary failure |
+| **DEMO** | An offline example. Live requests never fall back to demo data. |
 
 ## Troubleshooting
 
-- **Old numbers** — Open the image URL directly and check the timestamp. If the direct card is newer, allow time for GitHub’s cache to update.
-- **Broken image** — Check the handle on the correct platform and try the URL directly. GitHub handles accept letters, digits and single internal hyphens. LeetCode handles also accept underscores. Both have a 39-character limit here. Extra or repeated parameters return `400`. A missing account may return `404`.
-- **Unavailable or rate limited** — Retry later. Follow `Retry-After` when present. The shared service uses [GitHub’s unauthenticated REST quota](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api). If repository cards are temporarily unavailable, try `stats`, `monthly` or `streak`, which use only the public calendar.
-- **Still stuck?** Check the [service health](https://gitglyph.vercel.app/api/health) and [report an issue](https://github.com/rahulpoddar798/GitGlyph/issues). Include the card name and observed error. Remove sensitive details.
+| Symptom | What to check |
+| --- | --- |
+| Markdown appears as text | Remove the surrounding triple backticks and any four-space indentation. |
+| Image is missing | Open the image URL directly. Check the platform, replace the placeholder and include exactly one `username` parameter. |
+| Numbers look old | Compare the timestamp on the direct image with the one on GitHub. If the direct image is newer, allow time for GitHub’s cache to refresh. |
+| Repository cards are unavailable | Try the calendar, streaks or monthly chart. These work independently of the [GitHub REST quota](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api). |
+| Solved count works but practice is missing | The provider may have returned only solved totals. Try again later. |
+
+Check [service health](https://gitglyph.vercel.app/api/health) or [report a problem](CONTRIBUTING.md) with the card name and the error you saw.
 
 ## Data and privacy
 
-Image URLs and public README content reveal the usernames you choose. GitHub lookups use publicly visible data, including any anonymized counts a user shares publicly. LeetCode requests send the handle to [LeetCode Stats API](https://leetcode-stats.tashif.codes/) for solved counts, submissions and badges, and [LeetPulse](https://github.com/vivekjutture/LeetPulse) for contests. Both are independent, unofficial services and can cache results or become unavailable. GitGlyph does not sign in to your account or modify your profile.
+Your username is visible in the image URL. GitGlyph reads GitHub’s public contribution calendar and [public repository data](https://docs.github.com/en/rest/repos/repos#list-repositories-for-a-user). For LeetCode, it sends your handle to [LeetCode Stats API](https://leetcode-stats.tashif.codes/) for solved counts, submissions and badges, and [LeetPulse](https://github.com/vivekjutture/LeetPulse) for contests. Both are unofficial services.
 
-**Never put a password, cookie or access token in a card URL, README or issue.**
+GitGlyph never signs in to your account or edits your profile. **Keep passwords, cookies and tokens out of image URLs, READMEs and issues.**
 
-## Run or contribute
+## Run locally
 
-GitGlyph uses Node.js 22.13+, TypeScript, Express and SVG. Run `npm ci`, then `npm run dev` for the offline demo. Set `DATA_MODE=public` for keyless public lookups. See the [setup and operations guide](docs/running.md) and [contributing guide](CONTRIBUTING.md).
+With Node.js 22.13 or later and npm installed, run these commands from the repository root.
+
+```sh
+npm ci
+npm run dev
+```
+
+The default server runs an offline demo. For public lookups, set `DATA_MODE=public` in `.env`, restart the server and open the [local builder](http://127.0.0.1:3000/builder).
+
+[Setup and self-hosting](docs/running.md) · [Contributing](CONTRIBUTING.md) · [Third-party credits](licenses/CREDITS.txt) · [Devicon license](licenses/DEVICON-LICENSE.txt)
 
 ## License
 
-GitGlyph is licensed under the [Apache License, Version 2.0](LICENSE). [Section 3](LICENSE#L74-L89) contains the explicit contributor patent grant and its conditions. See the [third-party credits](licenses/CREDITS.txt) and [Devicon license](licenses/DEVICON-LICENSE.txt) for bundled marks and example data.
+GitGlyph uses the [Apache License 2.0](LICENSE). [Section 3](LICENSE#L74-L89) covers the contributor patent grant and its conditions.
