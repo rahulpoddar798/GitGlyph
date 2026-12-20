@@ -3,6 +3,9 @@ import { count, ProviderError, yearDates } from "./activity.js";
 import { streaks } from "./dashboard.js";
 
 export const leetcodeUsername = "rahul_kumar000";
+export const leetcodeLogin = z
+  .string()
+  .regex(/^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,38}$/);
 
 const practice = z.strictObject({
   submissions: count,
@@ -10,7 +13,7 @@ const practice = z.strictObject({
   longestStreak: count.max(366),
 });
 const profile = z.strictObject({
-  username: z.literal(leetcodeUsername),
+  username: leetcodeLogin,
   observedAt: z.iso.datetime(),
   easy: count.max(99999),
   medium: count.max(99999),
@@ -29,9 +32,10 @@ const profile = z.strictObject({
 
 export type LeetcodeProfile = z.infer<typeof profile>;
 
-export function calculateLeetcode(input: unknown) {
+export function calculateLeetcode(input: unknown, expected = leetcodeUsername) {
   const result = profile.safeParse(input);
-  if (!result.success) throw new ProviderError(true);
+  if (!result.success || result.data.username !== expected)
+    throw new ProviderError(true);
   const {
     observedAt,
     easy,

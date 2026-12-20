@@ -36,7 +36,18 @@ export function cacheUntil(card: Card) {
   );
 }
 
-// One allowed login, one cache slot. Each instance is bound to one data source.
+// A bounded LRU of services. Each handle has its own in-flight and last-good data.
+export function perAccount<T>(create: (login: string) => T, limit = 128) {
+  const entries = new Map<string, T>();
+  return (login: string) => {
+    const service = entries.get(login) ?? create(login);
+    entries.delete(login);
+    entries.set(login, service);
+    if (entries.size > limit) entries.delete(entries.keys().next().value!);
+    return service;
+  };
+}
+
 export function cached<
   T extends { fetchedAt: Date; state: Card["state"] | "snapshot" },
 >(
@@ -92,11 +103,13 @@ export function createService(
   now: () => Date = () => new Date(),
   observe: Observe = () => {},
   cacheMs = ttlMs,
+  login = username,
 ) {
   const guarded = createGuard(now, observe);
+  const publicRepos = createGuard(now, observe);
   const getBase = cached<Card>(
     async (start) => ({
-      stats: calculate(await guarded(() => provider.load(username, start))),
+      stats: calculate(await guarded(() => provider.load(login, start))),
       state: provider.mode,
       fetchedAt: start,
       cacheMs,
@@ -109,8 +122,12 @@ export function createService(
     async () => {
       const card = await getBase();
       if (card.state === "stale") throw new ProviderError(true);
-      const details = await guarded(() =>
-        provider.loadDetails(card.stats, card.fetchedAt),
+      const load = card.stats.publicLogin ? publicRepos : guarded;
+      const details = await load(() =>
+        provider.loadDetails(
+          card.stats,
+          card.stats.publicLogin ? now() : card.fetchedAt,
+        ),
       );
       return { ...card, details };
     },

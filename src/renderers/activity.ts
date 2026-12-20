@@ -70,7 +70,12 @@ function calendar(days: Day[]) {
     const date = new Date(start.getTime() + (i - offset) * dayMs);
     const x = 61 + Math.floor(i / 7) * spacing,
       y = 168 + (i % 7) * 14;
-    if (date.getUTCDate() === 1 || (i === 0 && date.getUTCDate() <= 25))
+    // The first partial month needs two full columns for its label.
+    if (
+      date.getUTCDate() === 1 ||
+      (i === 0 &&
+        new Date(+date + 13 * dayMs).getUTCMonth() === date.getUTCMonth())
+    )
       body += txt(
         x,
         158,
@@ -132,13 +137,33 @@ export function stamp(card: Card) {
 export function renderCard(card: Card) {
   const { stats } = card;
   let body = txt(875, 42, stamp(card), 13, dim, 400, "end", mono);
-  const metrics = [
-    [stats.contributions, "Contributions", "Last 12 months"],
-    [stats.commits, "Commits", "Last 12 months"],
-    [stats.activeDays, "Active days", "Last 12 months"],
-    [stats.pullRequests, "Pull requests", "Total"],
-    [stats.repositories, "Repositories", "Public"],
-  ] as const;
+  if (stats.publicLogin)
+    body += txt(
+      316,
+      42,
+      "@" + stats.publicLogin,
+      12.5,
+      dim,
+      400,
+      "start",
+      mono,
+    );
+  const metrics =
+    stats.publicLogin !== undefined
+      ? ([
+          [stats.contributions, "Contributions", "Last 12 months"],
+          [stats.activeDays, "Active days", "Last 12 months"],
+          [stats.peak?.contributionCount ?? 0, "Best day", "Contributions"],
+          [stats.windowStreak.current, "Current streak", "Days"],
+          [stats.windowStreak.longest, "Longest streak", "Days in 12 months"],
+        ] as const)
+      : ([
+          [stats.contributions, "Contributions", "Last 12 months"],
+          [stats.commits, "Commits", "Last 12 months"],
+          [stats.activeDays, "Active days", "Last 12 months"],
+          [stats.pullRequests, "Pull requests", "Total"],
+          [stats.repositories, "Repositories", "Public"],
+        ] as const);
   metrics.forEach(([value, title, range], i) => {
     const x = 26 + i * 177;
     if (i)

@@ -1,38 +1,43 @@
 import express, { type Response } from "express";
 import { z } from "zod";
-import { type ActivityProvider, username, ProviderError } from "./activity.js";
+import {
+  type ActivityProvider,
+  githubLogin,
+  username,
+  ProviderError,
+} from "./activity.js";
 import {
   cacheUntil,
   createService,
+  perAccount,
   staleAfterMs,
   withBackup,
   type Card,
 } from "./service.js";
 import { monitor, type Options } from "./monitor.js";
+import { builder } from "./builder.js";
 import { cards } from "./renderers/dashboard.js";
 import { unavailable } from "./renderers/activity.js";
-import { leetcodeUsername } from "./leetcode.js";
+import { leetcodeLogin, leetcodeUsername } from "./leetcode.js";
 import { createLeetcodeService, liveRefreshMs } from "./leetcode-service.js";
 import { type LeetcodeProvider, leetcodeDemo } from "./providers/leetcode.js";
 import { leetcodeCards, leetcodeUnavailable } from "./renderers/leetcode.js";
 
-const input = z.strictObject({
-  username: z
-    .string()
-    .max(39)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/i),
-});
-
-const leetcodeInput = z.strictObject({
-  username: z.string().regex(/^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,38}$/),
-});
+const input = z.strictObject({ username: githubLogin });
+const leetcodeInput = z.strictObject({ username: leetcodeLogin });
 
 function failure(res: Response, error: unknown, image: string) {
   res.locals.state = "unavailable";
   if (error instanceof ProviderError && error.retryAfterMs > 0)
     res.set("Retry-After", String(Math.ceil(error.retryAfterMs / 1000)));
   const status =
-    error instanceof ProviderError ? (error.transient ? 503 : 502) : 500;
+    error instanceof ProviderError
+      ? error.reason === "not-found"
+        ? 404
+        : error.transient
+          ? 503
+          : 502
+      : 500;
   return res.status(status).set("Cache-Control", "no-store").send(image);
 }
 
@@ -41,6 +46,8 @@ export function createApp(
   now = () => new Date(),
   options: Options & {
     backup?: ActivityProvider;
+    publicGithub?: ActivityProvider;
+    builderOrigin?: string;
     leetcode?: LeetcodeProvider;
   } = {},
 ) {
@@ -49,9 +56,19 @@ export function createApp(
   const leetcode =
     options.leetcode ??
     (!options.hosted && provider.mode === "demo" ? leetcodeDemo : undefined);
-  const getLeetcode =
-    leetcode && createLeetcodeService(leetcode, now, monitoring.observe);
-  const getCard = options.backup
+  const leetcodeFor =
+    leetcode &&
+    perAccount((login) =>
+      createLeetcodeService(leetcode, now, monitoring.observe, login),
+    );
+  const publicSource = options.publicGithub;
+  const githubFor =
+    publicSource &&
+    perAccount((login) =>
+      createService(publicSource, now, monitoring.observe, undefined, login),
+    );
+  // Never share the maintainer's credentials, backup or offline data with other accounts.
+  const ownerCard = options.backup
     ? withBackup(
         createService(provider, now, monitoring.observe, 60_000),
         createService(options.backup, now, monitoring.observe, 30_000),
@@ -79,17 +96,28 @@ export function createApp(
   });
   if (!options.hosted) app.get("/api/metrics", monitoring.metrics);
   app.use(monitoring.limit);
+  if (publicSource) {
+    app.get("/builder", builder(options.builderOrigin));
+    app.get("/favicon.svg", (_req, res) =>
+      res
+        .type("image/svg+xml")
+        .send(
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><path fill="#6de3e5" d="M0 0h8v8H0zM10 10h8v8h-8z"/><path fill="#bb9bff" d="M10 0h8v8h-8zM0 10h8v8H0z"/></svg>',
+        ),
+    );
+  }
   for (const [name, render] of Object.entries(leetcodeCards))
     app.get("/api/" + name, async (req, res) => {
       const parsed = leetcodeInput.safeParse(req.query);
       if (!parsed.success)
         return res.status(400).json({ error: "Invalid username or query" });
-      if (parsed.data.username !== leetcodeUsername)
+      const login = parsed.data.username;
+      if (leetcode?.source !== "live" && login !== leetcodeUsername)
         return res.status(404).json({ error: "Unsupported username" });
       res.type("image/svg+xml");
       try {
-        if (!getLeetcode || !leetcode) throw new ProviderError(true);
-        const card = await getLeetcode();
+        if (!leetcodeFor || !leetcode) throw new ProviderError(true);
+        const card = await leetcodeFor(login)();
         if (
           name === "practice" &&
           !card.stats.practice &&
@@ -115,12 +143,25 @@ export function createApp(
       const parsed = input.safeParse(req.query);
       if (!parsed.success)
         return res.status(400).json({ error: "Invalid username or query" });
-      if (parsed.data.username !== username)
+      const login = parsed.data.username;
+      const getCard = login === username ? ownerCard : githubFor?.(login);
+      if (!getCard)
         return res.status(404).json({ error: "Unsupported username" });
       res.type("image/svg+xml");
       try {
-        const card = await getCard(name !== "stats" && name !== "monthly");
+        const publicOnly = login !== username || publicSource === provider;
+        const card = await getCard(
+          name !== "stats" &&
+            name !== "monthly" &&
+            !(publicOnly && name === "streak"),
+        );
         res.locals.state = card.state;
+        res.set(
+          "X-GitGlyph-State",
+          card.state === "live" && card.stats.publishedAt
+            ? "snapshot"
+            : card.state,
+        );
         if (options.hosted)
           res.set(
             "X-GitGlyph-Source",
@@ -128,7 +169,9 @@ export function createApp(
               ? "snapshot"
               : card.state === "stale"
                 ? "last-good"
-                : "github",
+                : card.stats.publicLogin
+                  ? "github-public"
+                  : "github",
           );
         const images = rendered.get(card) ?? new Map<string, string>();
         let svg = images.get(name);

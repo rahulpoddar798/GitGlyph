@@ -2,6 +2,7 @@ import express from "express";
 import { createApp } from "./src/app.js";
 import { published } from "./src/providers/published.js";
 import { github } from "./src/providers/github.js";
+import { publicGithub } from "./src/providers/public-github.js";
 import { publicDays } from "./src/providers/cli.js";
 import { username } from "./src/activity.js";
 import { leetcodeFeed } from "./src/providers/leetcode.js";
@@ -20,6 +21,8 @@ const direct = token?.startsWith("github_pat_")
 app.use(
   createApp(direct ?? snapshot, undefined, {
     hosted: true,
+    publicGithub: publicGithub(),
+    builderOrigin: process.env.GITGLYPH_ORIGIN,
     leetcode:
       process.env.LEETCODE_MODE === "live"
         ? leetcodeLive()

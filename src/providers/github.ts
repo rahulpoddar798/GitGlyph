@@ -182,6 +182,8 @@ export function createGithub(
   return {
     mode: "live",
     async load(login, now) {
+      // The authenticated publisher is paired with a single signed-out calendar.
+      if (login !== username) throw new ProviderError(false);
       const dates = yearDates(now);
       const raw = await execute(query, {
         login,
@@ -205,7 +207,11 @@ export function createGithub(
       };
     },
     async loadDetails(snapshot, now) {
-      if (!snapshot.account || !snapshot.days.length)
+      if (
+        snapshot.publicLogin !== undefined ||
+        !snapshot.account ||
+        !snapshot.days.length
+      )
         throw new ProviderError(false);
       const { created, id } = snapshot.account;
       const ranges = historyRanges(created, snapshot.days[0]!.date);

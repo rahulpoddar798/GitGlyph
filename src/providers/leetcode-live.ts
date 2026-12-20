@@ -1,21 +1,17 @@
 import { z } from "zod";
 import { count, dayMs, ProviderError, yearDates } from "../activity.js";
-import { leetcodeUsername, type LeetcodeProfile } from "../leetcode.js";
+import {
+  leetcodeLogin,
+  leetcodeUsername,
+  type LeetcodeProfile,
+} from "../leetcode.js";
 import { classifyFailure } from "../reliability.js";
 import type { LeetcodeProvider } from "./leetcode.js";
 
-// Only the configured public handle is sent. No user-provided URL, cookies or keys.
-const root = "https://leetcode-stats.tashif.codes/" + leetcodeUsername;
-const urls = {
-  stats: root + "/stats",
-  badges: root + "/badges",
-  contest:
-    "https://leetpulse-api.vercel.app/api/leetcode/contest/" + leetcodeUsername,
-};
 const identity = z.object({
   status: z.literal("success"),
   platform: z.literal("leetcode"),
-  username: z.literal(leetcodeUsername),
+  username: leetcodeLogin,
 });
 const profile = identity.extend({
   submissionCalendar: z.unknown(),
@@ -69,9 +65,13 @@ function contestStats(input: unknown) {
   return { rating: null, attended };
 }
 
-function dayBadges(input: unknown, year: number) {
+function dayBadges(input: unknown, year: number, login: string) {
   const parsed = awards.safeParse(input);
-  if (!parsed.success) return;
+  if (
+    !parsed.success ||
+    parsed.data.username.toLowerCase() !== login.toLowerCase()
+  )
+    return;
   const result = new Set<number>();
   for (const { name } of parsed.data.data.list) {
     const match = /^([1-9]\d{0,2}) Days Badge (\d{4})$/.exec(name);
@@ -83,16 +83,21 @@ function dayBadges(input: unknown, year: number) {
 
 export function leetcodeLive(request: typeof fetch = fetch): LeetcodeProvider {
   const retryAt = { stats: 0, badges: 0, contest: 0 };
-  async function read(key: keyof typeof urls, now: Date) {
+  async function read(key: keyof typeof retryAt, now: Date, login: string) {
     const remaining = retryAt[key] - +now;
     if (remaining > 0) throw new ProviderError(true, "limited", remaining);
     try {
-      const res = await request(urls[key], {
-        signal: AbortSignal.timeout(key === "stats" ? 5000 : 3000),
+      const url =
+        key === "contest"
+          ? "https://leetpulse-api.vercel.app/api/leetcode/contest/" + login
+          : "https://leetcode-stats.tashif.codes/" + login + "/" + key;
+      const res = await request(url, {
+        signal: AbortSignal.timeout(key === "stats" ? 8000 : 4000),
         credentials: "omit",
         redirect: "error",
       });
       if (!res.ok) {
+        if (res.status === 404) throw new ProviderError(false, "not-found");
         const error = classifyFailure(res, +now);
         if (error.retryAfterMs) retryAt[key] = +now + error.retryAfterMs;
         throw error;
@@ -118,10 +123,16 @@ export function leetcodeLive(request: typeof fetch = fetch): LeetcodeProvider {
   }
   return {
     source: "live",
-    async load(now = new Date()) {
-      const { body, observedAt } = await read("stats", now);
+    async load(now = new Date(), login = leetcodeUsername) {
+      if (!leetcodeLogin.safeParse(login).success)
+        throw new ProviderError(false);
+      const { body, observedAt } = await read("stats", now, login);
       const parsed = profile.safeParse(body);
-      if (!parsed.success) throw new ProviderError(true);
+      if (
+        !parsed.success ||
+        parsed.data.username.toLowerCase() !== login.toLowerCase()
+      )
+        throw new ProviderError(true);
       const {
         data: { totalSolved, byDifficulty },
         submissionCalendar,
@@ -132,15 +143,15 @@ export function leetcodeLive(request: typeof fetch = fetch): LeetcodeProvider {
       )
         throw new ProviderError(true);
       const [badges, contest] = await Promise.all([
-        read("badges", now)
-          .then((r) => dayBadges(r.body, observedAt.getUTCFullYear()))
+        read("badges", now, login)
+          .then((r) => dayBadges(r.body, observedAt.getUTCFullYear(), login))
           .catch(() => undefined),
-        read("contest", now)
+        read("contest", now, login)
           .then((r) => contestStats(r.body))
           .catch(() => undefined),
       ]);
       return {
-        username: leetcodeUsername,
+        username: login,
         observedAt: observedAt.toISOString(),
         ...byDifficulty,
         practice: dailyCounts(submissionCalendar, observedAt),

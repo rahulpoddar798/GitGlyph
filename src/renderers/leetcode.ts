@@ -41,7 +41,16 @@ export function renderLeetcode(card: LeetcodeCard) {
   let body =
     leetcodeIcon +
     txt(53, 35, "LeetCode", 19, white, 700) +
-    txt(418, 29, "@" + username, 12.5, dim, 400, "end", mono) +
+    txt(
+      418,
+      29,
+      "@" + username,
+      username.length > 33 ? 10.5 : 12.5,
+      dim,
+      400,
+      "end",
+      mono,
+    ) +
     status(card, 46) +
     txt(96, 133, solved, solved >= 10000 ? 25 : 34, white, 700, "middle") +
     txt(96, 153, "solved", 14, dim, 400, "middle");

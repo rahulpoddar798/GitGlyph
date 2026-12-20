@@ -5,7 +5,11 @@ import { randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createApp } from "../src/app.js";
-import { calculateLeetcode, leetcodeUsername } from "../src/leetcode.js";
+import {
+  calculateLeetcode,
+  leetcodeLogin,
+  leetcodeUsername,
+} from "../src/leetcode.js";
 import { fixture } from "../src/providers/fixture.js";
 import { leetcodeFile, localSnapshot } from "../src/providers/leetcode.js";
 import { leetcodeLive } from "../src/providers/leetcode-live.js";
@@ -30,12 +34,17 @@ export function editor(
     if (req.headers.host !== host) return res.sendStatus(403);
     next();
   });
-  app.get("/", async (_, res) => {
+  app.get("/", async (req, res) => {
+    const login = leetcodeLogin.safeParse(
+      req.query.username ?? leetcodeUsername,
+    );
+    if (!login.success)
+      return res.status(400).send("Invalid LeetCode username");
     const page = await readFile(
       new URL("./tracker.html", import.meta.url),
       "utf8",
     );
-    res.send(page.replaceAll("{{username}}", leetcodeUsername));
+    res.send(page.replaceAll("{{username}}", login.data));
   });
   app.get("/tracker.js", (_, res) =>
     res.sendFile(import.meta.dirname + "/tracker.js"),

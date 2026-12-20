@@ -1,7 +1,12 @@
 import { z } from "zod";
-import type { Details } from "./dashboard.js";
+import type { Details, Streak } from "./dashboard.js";
 
 export const username = "rahulpoddar798";
+export const githubLogin = z
+  .string()
+  .max(39)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/i)
+  .toLowerCase();
 export const count = z.int().nonnegative().max(2147483647);
 export const dailyRecord = z.object({
   date: z.iso.date(),
@@ -13,10 +18,21 @@ export type Snapshot = {
   details?: Details;
   account?: { id: string; created: string };
   days: Day[];
-  commits: number;
-  pullRequests: number;
-  repositories: number;
-};
+} & (
+  | {
+      publicLogin?: never;
+      commits: number;
+      pullRequests: number;
+      repositories: number;
+    }
+  | {
+      publicLogin: string;
+      windowStreak: Streak;
+      commits?: never;
+      pullRequests?: never;
+      repositories?: never;
+    }
+);
 export interface ActivityProvider {
   readonly mode: "demo" | "live";
   load(login: string, now: Date): Promise<Snapshot>;
@@ -26,7 +42,8 @@ export interface ActivityProvider {
 export class ProviderError extends Error {
   constructor(
     readonly transient: boolean,
-    readonly reason: "invalid" | "transport" | "limited" = "invalid",
+    readonly reason:
+      "invalid" | "transport" | "limited" | "not-found" = "invalid",
     readonly retryAfterMs = 0,
   ) {
     super("Activity unavailable");

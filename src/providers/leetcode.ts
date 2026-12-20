@@ -5,7 +5,7 @@ import { classifyFailure } from "../reliability.js";
 
 export interface LeetcodeProvider {
   source: "demo" | "file" | "github" | "live";
-  load(now?: Date): Promise<unknown>;
+  load(now?: Date, login?: string): Promise<unknown>;
 }
 
 // Aggregates from reference/generator/design.cjs, not a history of submissions.

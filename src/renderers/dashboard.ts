@@ -68,7 +68,9 @@ function shortDate(date: string) {
 }
 
 export function renderStreak(card: Card) {
-  const s = card.details!.streak;
+  const window =
+    card.stats.publicLogin !== undefined ? card.stats.windowStreak : undefined;
+  const s = window ?? card.details!.streak;
   const first = new Date(s.since);
   const period =
     s.start && s.end
@@ -87,7 +89,7 @@ export function renderStreak(card: Card) {
       [
         [
           s.total,
-          "All time",
+          window ? "12 months" : "All time",
           "Since " + months[first.getUTCMonth()] + " " + first.getUTCFullYear(),
         ],
         [s.current, "Current", "days"],
@@ -109,7 +111,13 @@ export function renderRepos(card: Card) {
     card,
     trio(
       [
-        [card.stats.repositories, "Public", "Owned repositories"],
+        [
+          p.originals + p.forks,
+          "Public",
+          card.stats.publicLogin && p.originals + p.forks === 100
+            ? "Last 100 by push"
+            : "Owned repositories",
+        ],
         [p.originals, "Originals", "Excluding forks"],
         [p.forks, "Forks", "Owned forks"],
       ],
@@ -149,7 +157,10 @@ export function renderLanguages(card: Card) {
       txt(92, 130, top.percent.toFixed(2) + "%", 13, dim, 400, "middle");
   } else
     body = txt(220, 116, "No public language data", 15, dim, 400, "middle");
-  return shell(199, "MOST USED LANGUAGES", gold, card, body);
+  const title = card.stats.publicLogin
+    ? "PRIMARY LANGUAGES BY REPO"
+    : "MOST USED LANGUAGES";
+  return shell(199, title, gold, card, body);
 }
 
 export function renderMonthly(card: Card) {
@@ -200,8 +211,26 @@ export function renderRecent(card: Card) {
       txt(107, y + 18, clip(message, 39), 13.5, dim);
   });
   if (!recent.length)
-    body = txt(220, 123, "No public commits found", 15, dim, 400, "middle");
-  return shell(226, "RECENT REPOSITORY ACTIVITY", rose, card, body);
+    body = txt(
+      220,
+      123,
+      card.stats.publicLogin
+        ? "No public pushes found"
+        : "No public commits found",
+      15,
+      dim,
+      400,
+      "middle",
+    );
+  return shell(
+    226,
+    card.stats.publicLogin
+      ? "RECENT REPOSITORY PUSHES"
+      : "RECENT REPOSITORY ACTIVITY",
+    rose,
+    card,
+    body,
+  );
 }
 
 export function renderDashboard(card: Card) {

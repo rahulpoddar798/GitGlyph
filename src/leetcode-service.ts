@@ -1,5 +1,9 @@
 import { dayMs, ProviderError } from "./activity.js";
-import { calculateLeetcode, type LeetcodeStats } from "./leetcode.js";
+import {
+  calculateLeetcode,
+  leetcodeUsername,
+  type LeetcodeStats,
+} from "./leetcode.js";
 import type { LeetcodeProvider } from "./providers/leetcode.js";
 import { createGuard, type Observe } from "./reliability.js";
 import { cached } from "./service.js";
@@ -16,6 +20,7 @@ export function createLeetcodeService(
   provider: LeetcodeProvider,
   now = () => new Date(),
   observe: Observe = () => {},
+  login = leetcodeUsername,
 ) {
   const guard = createGuard(now, observe);
   const demo = provider.source === "demo";
@@ -30,7 +35,10 @@ export function createLeetcodeService(
   const get = cached<LeetcodeCard>(
     async (start) => {
       const stats = await guard(async () => {
-        const values = calculateLeetcode(await provider.load(start));
+        const values = calculateLeetcode(
+          await provider.load(start, login),
+          login,
+        );
         if (!demo) age(values);
         return values;
       });

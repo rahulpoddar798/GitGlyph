@@ -71,9 +71,11 @@ it("coalesces both cards and refreshes after 15 minutes on the next visit, even 
   const get = (path: string) =>
     request(app).get(path).set("Host", "127.0.0.1:3001");
   await get("/").expect(200, /LeetCode activity/);
+  await get("/?username=Lee_2").expect(200, /api\/practice\?username=Lee_2/);
+  await get("/?username=%3Cscript%3E").expect(400);
   await get("/tracker.js").expect(200, /loadCard/);
   await get(levels + "&url=bad").expect(400);
-  await get("/api/practice?username=other").expect(404);
+  await get("/api/practice?username=bad%2Fpath").expect(400);
   expect(read).not.toHaveBeenCalled();
   const [first, second] = await Promise.all([
     get(levels)
@@ -111,6 +113,47 @@ it("coalesces both cards and refreshes after 15 minutes on the next visit, even 
   expect(read).toHaveBeenCalledTimes(3);
   expect((await get(levels)).body.toString()).toContain(">19</text>");
   expect(read).toHaveBeenCalledTimes(6);
+});
+
+it("routes each live handle independently and drops another account's badges", async () => {
+  let now = start;
+  const read = vi.fn<typeof fetch>(async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path.endsWith("/badges")) return Response.json(awards);
+    if (path.includes("/contest/")) return Response.json(contest);
+    const login = path.split("/")[1]!;
+    const easy = login === "Alpha_1" ? 33 : 66;
+    return Response.json({
+      ...input,
+      username: now === start ? login : "wrong",
+      data: { totalSolved: easy, byDifficulty: { easy, medium: 0, hard: 0 } },
+    });
+  });
+  const app = request(
+    createApp(fixture, () => now, {
+      hosted: true,
+      leetcode: leetcodeLive(read),
+    }),
+  );
+  const url = (name: string) => "/api/leetcode?username=" + name;
+  const [a, b, practice] = await Promise.all([
+    app.get(url("Alpha_1")).expect(200),
+    app.get(url("Beta-2")).expect(200),
+    app.get("/api/practice?username=Alpha_1").expect(200),
+  ]);
+  expect(a.body.toString()).toMatch(/@Alpha_1<.*>33<\/text>/);
+  expect(b.body.toString()).toMatch(/@Beta-2<.*>66<\/text>/);
+  expect(practice.body.toString()).not.toMatch(/100 Days/);
+  expect(read).toHaveBeenCalledTimes(6);
+  expect(read.mock.calls.map(([url]) => String(url))).toContain(
+    "https://leetpulse-api.vercel.app/api/leetcode/contest/Beta-2",
+  );
+  now = new Date(+now + liveRefreshMs);
+  const stale = await app
+    .get(url("Alpha_1"))
+    .expect("X-GitGlyph-State", "stale");
+  expect(stale.body.toString()).toContain(">33</text>");
+  await app.get(url("Gamma")).expect(503);
 });
 
 it("does not promote a contest history score or demo rating to a current rating", async () => {
