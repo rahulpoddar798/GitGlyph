@@ -4,6 +4,8 @@ import { published } from "./src/providers/published.js";
 import { github } from "./src/providers/github.js";
 import { publicDays } from "./src/providers/cli.js";
 import { username } from "./src/activity.js";
+import { leetcodeFeed } from "./src/providers/leetcode.js";
+import { leetcodeLive } from "./src/providers/leetcode-live.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -18,6 +20,12 @@ const direct = token?.startsWith("github_pat_")
 app.use(
   createApp(direct ?? snapshot, undefined, {
     hosted: true,
+    leetcode:
+      process.env.LEETCODE_MODE === "live"
+        ? leetcodeLive()
+        : process.env.LEETCODE_MODE === "github"
+          ? leetcodeFeed()
+          : undefined,
     backup: direct ? snapshot : undefined,
   }),
 );

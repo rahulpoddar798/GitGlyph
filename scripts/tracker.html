@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GitGlyph · LeetCode activity</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 948px;
+        margin: auto;
+        padding: 32px 24px;
+        background: #0d1117;
+        color: #f7f6ff;
+        font:
+          15px/1.5 Arial,
+          sans-serif;
+      }
+      header,
+      footer,
+      section {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header {
+        padding-bottom: 18px;
+        border-bottom: 1px solid #303352;
+      }
+      strong {
+        font:
+          bold 20px Consolas,
+          monospace;
+        color: #6de3e5;
+      }
+      a {
+        color: #bb9bff;
+        text-underline-offset: 4px;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      a:focus-visible {
+        outline: 2px solid #6de3e5;
+        outline-offset: 4px;
+      }
+      section {
+        margin: 32px 0 20px;
+      }
+      h1 {
+        font-size: clamp(26px, 4vw, 34px);
+        letter-spacing: -1px;
+        margin: 0;
+      }
+      p {
+        color: #b3bad6;
+        margin: 4px 0;
+      }
+      main {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+      }
+      main a {
+        border-radius: 14px;
+        display: grid;
+        place-items: center;
+        background: #121427;
+        color: #b3bad6;
+        aspect-ratio: 440/221;
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      #refresh {
+        padding: 10px 16px;
+        background: #6de3e5;
+        color: #121427;
+        font-weight: bold;
+        border-radius: 8px;
+      }
+      footer {
+        margin-top: 28px;
+        padding-top: 12px;
+        border-top: 1px solid #303352;
+        font-size: 14px;
+      }
+      #note {
+        font-size: 14px;
+        margin-top: 18px;
+      }
+      @media (max-width: 680px) {
+        body {
+          padding: 18px 12px;
+        }
+        main {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+        section {
+          margin: 22px 0 16px;
+        }
+      }
+    </style>
+    <script src="/tracker.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <strong>GitGlyph</strong
+      ><a
+        href="https://leetcode.com/u/{{username}}/"
+        target="_blank"
+        rel="noreferrer"
+        >@{{username}} ↗</a
+      >
+    </header>
+    <section>
+      <div>
+        <h1>LeetCode activity</h1>
+        <p id="status" role="status">Checking public stats…</p>
+      </div>
+      <a id="refresh" href="/">Reload cards</a>
+    </section>
+    <main>
+      <a
+        href="/api/leetcode?username={{username}}"
+        aria-label="Open solved problems card"
+        >Loading solved problems…</a
+      >
+      <a
+        href="/api/practice?username={{username}}"
+        aria-label="Open practice and contests card"
+        >Loading practice stats…</a
+      >
+    </main>
+    <p id="note">
+      Opening this page checks for updates once every 15 minutes. The data
+      providers may cache results longer. A dash means the source didn't report
+      a value.
+    </p>
+    <footer>
+      <p>
+        Public data from
+        <a href="https://leetcode-stats.tashif.codes/" rel="noreferrer"
+          >LeetCode Stats API</a
+        >
+        and
+        <a href="https://github.com/vivekjutture/LeetPulse" rel="noreferrer"
+          >LeetPulse</a
+        >
+      </p>
+      <a href="/manual">Manual snapshot</a>
+    </footer>
+  </body>
+</html>

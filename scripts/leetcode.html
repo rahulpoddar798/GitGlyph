@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GitGlyph · LeetCode cards</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 948px;
+        margin: auto;
+        padding: 28px 24px 44px;
+        background: #0d1117;
+        color: #f7f6ff;
+        font:
+          15px/1.5 Arial,
+          sans-serif;
+      }
+      header,
+      section,
+      footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header {
+        padding-bottom: 18px;
+        border-bottom: 1px solid #303352;
+      }
+      strong {
+        font:
+          bold 20px Consolas,
+          monospace;
+        color: #6de3e5;
+      }
+      a {
+        color: #bb9bff;
+        text-underline-offset: 4px;
+      }
+      h1 {
+        font-size: 29px;
+        letter-spacing: -0.7px;
+        margin: 22px 0 3px;
+      }
+      p {
+        color: #b3bad6;
+        margin: 4px 0 14px;
+      }
+      #cards,
+      fieldset {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      form {
+        margin-top: 22px;
+        padding: 22px;
+        background: #121427;
+        border: 1px solid #303352;
+        border-radius: 14px;
+      }
+      fieldset {
+        padding: 0;
+        border: none;
+        margin: 18px 0;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+      }
+      legend {
+        padding: 0;
+        margin: 0 0 8px;
+        font:
+          700 12px Consolas,
+          monospace;
+        letter-spacing: 1.4px;
+        text-transform: uppercase;
+        color: #ffc482;
+      }
+      label {
+        color: #b3bad6;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      label[for="easy"] {
+        color: #4edcca;
+      }
+      label[for="medium"] {
+        color: #ffc267;
+      }
+      label[for="hard"] {
+        color: #ff839c;
+      }
+      input,
+      textarea {
+        display: block;
+        width: 100%;
+        margin-top: 4px;
+        padding: 10px 12px;
+        border-radius: 7px;
+        border: 1px solid #434965;
+        background: #0d1117;
+        color: #f7f6ff;
+        font:
+          16px Consolas,
+          monospace;
+      }
+      textarea {
+        min-height: 76px;
+        font:
+          14px Arial,
+          sans-serif;
+        resize: vertical;
+        margin: 10px 0;
+      }
+      :focus-visible {
+        outline: 2px solid #6de3e5;
+        outline-offset: 2px;
+      }
+      button {
+        font:
+          bold 14px Arial,
+          sans-serif;
+        border: 0;
+        border-radius: 7px;
+        padding: 11px 18px;
+        background: #6de3e5;
+        color: #121427;
+        cursor: pointer;
+      }
+      #fill {
+        background: #303352;
+        color: #f7f6ff;
+      }
+      button:hover {
+        filter: brightness(1.1);
+      }
+      output {
+        color: #ffc482;
+      }
+      footer {
+        border-top: 1px solid #303352;
+        padding-top: 18px;
+      }
+      footer span {
+        color: #b3bad6;
+        font-size: 13px;
+      }
+      #message {
+        margin: 0;
+      }
+      @media (max-width: 680px) {
+        body {
+          padding: 18px 12px;
+        }
+        form {
+          padding: 16px;
+        }
+        #cards,
+        fieldset {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+        fieldset:first-of-type {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+    </style>
+    <script src="/editor.js" defer></script>
+  </head>
+  <body data-saved="{{saved}}" data-username="{{username}}">
+    <header>
+      <a href="/">← Live cards</a
+      ><a
+        href="https://leetcode.com/u/{{username}}/"
+        target="_blank"
+        rel="noreferrer"
+        >Open @{{username}} ↗</a
+      >
+    </header>
+    <h1>Manual snapshot</h1>
+    <p id="caption" role="status"></p>
+    <div id="cards">
+      <a
+        ><img
+          width="440"
+          height="221"
+          alt="LeetCode solved problems by difficulty"
+      /></a>
+      <a><img width="440" height="221" alt="Practice and contest results" /></a>
+    </div>
+    <form autocomplete="off">
+      <label for="paste"
+        >Paste public stats from your profile or fill in the fields below</label
+      >
+      <textarea
+        id="paste"
+        maxlength="30000"
+        placeholder="Copy the visible difficulty counts and practice stats. Leave out private information, cookies and keys."
+      ></textarea>
+      <section>
+        <button id="fill" type="button">Fill from text</button
+        ><output id="message"></output>
+      </section>
+      <fieldset>
+        <legend>Problems solved</legend>
+        <label for="easy"
+          >Easy<input id="easy" type="number" min="0" max="99999" required
+        /></label>
+        <label for="medium"
+          >Medium<input id="medium" type="number" min="0" max="99999" required
+        /></label>
+        <label for="hard"
+          >Hard<input id="hard" type="number" min="0" max="99999" required
+        /></label>
+      </fieldset>
+      <fieldset>
+        <legend>Past 12 months</legend>
+        <label
+          >Submissions<input id="submissions" type="number" min="0" required
+        /></label>
+        <label
+          >Active days<input
+            id="activeDays"
+            type="number"
+            min="0"
+            max="366"
+            required
+        /></label>
+        <label
+          >Longest streak in days<input
+            id="longestStreak"
+            type="number"
+            min="0"
+            max="366"
+            required
+        /></label>
+      </fieldset>
+      <fieldset>
+        <legend>Contests and badges · optional</legend>
+        <label
+          >Contest rating<input
+            id="rating"
+            type="number"
+            min="0"
+            max="99999"
+            step="any"
+        /></label>
+        <label
+          >Contests attended<input
+            id="attended"
+            type="number"
+            min="0"
+            max="99999"
+        /></label>
+        <label
+          >Day badges this year<input
+            id="badges"
+            placeholder="e.g. 50, 100"
+            pattern="[0-9, ]+"
+        /></label>
+      </fieldset>
+      <p>
+        Check these numbers against your public profile before saving. Each save
+        replaces the local snapshot. Blank optional fields display a dash.
+      </p>
+      <footer>
+        <button>Save and refresh cards</button
+        ><span>The snapshot stays on this computer.</span>
+      </footer>
+      <p id="problem" role="alert"></p>
+    </form>
+  </body>
+</html>

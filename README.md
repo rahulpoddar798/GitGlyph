@@ -1,12 +1,55 @@
 # GitGlyph
 
-**Turn public GitHub activity into custom SVG cards for a profile README.**
+**Turn public GitHub and LeetCode activity into SVG cards for a profile README.**
 
-GitGlyph serves six cards and a combined dashboard for [@rahulpoddar798](https://github.com/rahulpoddar798). [View the dashboard](https://gitglyph.vercel.app/) · [Check refresh status](https://github.com/rahulpoddar798/GitGlyph/actions/workflows/pages.yml) · [Offline example](examples/dashboard.svg)
+GitGlyph serves six GitHub cards, a combined GitHub dashboard and two LeetCode cards for [@rahulpoddar798](https://github.com/rahulpoddar798). [View the dashboard](https://gitglyph.vercel.app/) · [Check GitHub refresh status](https://github.com/rahulpoddar798/GitGlyph/actions/workflows/pages.yml) · [Offline example](examples/dashboard.svg)
 
 [![Public GitHub activity dashboard](https://gitglyph.vercel.app/api/dashboard?username=rahulpoddar798)](https://gitglyph.vercel.app/)
 
-## Published cards
+## LeetCode activity
+
+View the [solved problems card](https://gitglyph.vercel.app/api/leetcode?username=rahul_kumar000) and [practice and contests card](https://gitglyph.vercel.app/api/practice?username=rahul_kumar000). Both use the same public LeetCode handle.
+
+Run `npm.cmd run leetcode` and open the [local tracker](http://127.0.0.1:3001/). It looks up [@rahul_kumar000](https://leetcode.com/u/rahul_kumar000/) on demand. No account sign-in, pasted numbers or tokens are needed. Stop it with Ctrl+C.
+
+The first card request checks the public stats. Both images share that refresh. **The next visit after 15 minutes** checks again, following [Codolio's on-demand approach](https://codolio.com/help-center/article/profile-tracker). The tracker shows when you can check again. It runs no scheduled job. A problem solved moments ago can take longer to appear because of upstream caches.
+
+| Local endpoint | What GitGlyph calculates |
+| --- | --- |
+| [GET /api/leetcode?username=rahul_kumar000](http://127.0.0.1:3001/api/leetcode?username=rahul_kumar000) | Total solved and each difficulty's share of the chart |
+| [GET /api/practice?username=rahul_kumar000](http://127.0.0.1:3001/api/practice?username=rahul_kumar000) | Yearly submissions, active days and longest streak from daily counts, or the reviewed aggregates. Includes optional contest and badge data. |
+
+GitGlyph sends the public handle to two independent third-party APIs. [LeetCode Stats API](https://leetcode-stats.tashif.codes/) supplies the difficulty totals, UTC submission calendar and day badges. [LeetPulse](https://github.com/vivekjutture/LeetPulse#-api-documentation) supplies contest participation and current rating. These services are unofficial. GitGlyph never signs in to LeetCode, scrapes profile pages, forwards cookies or calls Codolio. Only the public username is supported.
+
+GitGlyph checks that the counts add up, fills inactive dates in the sparse calendar, and computes submissions, active days and the longest run across the rolling year. A missing calendar or optional field produces dashes or an unavailable practice card. A contest history score never substitutes for the current rating.
+
+**LIVE** identifies a recent public API result. The timestamp accounts for the stats response's HTTP `Age` when available. **AS OF** identifies a saved snapshot or an older provider result. If the stats service fails temporarily, GitGlyph can show the most recent successful read from the past day as **STALE**. A cold failure returns an unavailable image. No demo data is used for recovery. Inspect `X-GitGlyph-Source`, `X-GitGlyph-State` and `X-GitGlyph-Refresh-At` on a successful live request. Cache and cooldown state are per process.
+
+### LeetCode data sources
+
+The regular API also serves these routes on its configured port (default 3000). Its `LEETCODE_MODE` defaults to `DATA_MODE` locally. Set it independently to run live LeetCode cards alongside an offline GitHub demo.
+
+| Mode | Behavior |
+| --- | --- |
+| `live` | Refreshes the two cards together on demand. This is the default on the separate port 3001 tracker. |
+| `demo` | Renders the dated offline reference with a DEMO label. |
+| `file` | Reads `local-only/leetcode.json` on each request. The [manual editor](http://127.0.0.1:3001/manual) writes this optional file locally. Its previews stay separate from live results. |
+| `github` | Reads an owner-maintained public JSON file at `rahulpoddar798/GitGlyph` → `main` → `data/leetcode.json`. The next request after five minutes checks for updates. GitHub may also cache the file. |
+
+The production API uses `LEETCODE_MODE=live`. The hosted entry point also supports `LEETCODE_MODE=github` for a separately published JSON feed. To embed the two images, use this README markup.
+
+```html
+<a href="https://leetcode.com/u/rahul_kumar000/"><img src="https://gitglyph.vercel.app/api/leetcode?username=rahul_kumar000" width="392" alt="LeetCode problems solved by difficulty"></a>
+<a href="https://leetcode.com/u/rahul_kumar000/"><img src="https://gitglyph.vercel.app/api/practice?username=rahul_kumar000" width="392" alt="LeetCode practice and contest results"></a>
+```
+
+GitHub's [image proxy](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-anonymized-urls) may delay updates. The tracker never uploads data or edits the README.
+
+The feed uses the same fields as the editor's JSON file. See [the validator](src/leetcode.ts). Use an ISO UTC `observedAt` and integer `easy`, `medium` and `hard` counts. For `practice`, provide either the three reviewed aggregates or a complete array of daily submission counts in UTC order, including zeros, from the day after the prior year's anniversary through the observation date. Only the latter lets GitGlyph recompute streaks. An absent practice section without contest or badge data makes just the practice card unavailable.
+
+Saved snapshots at least 24 hours old are marked **STALE**. Records seven days old or more are rejected. The [solved](examples/leetcode.svg) and [practice](examples/practice.svg) examples show **demo data from 19 December 2026**.
+
+## Published GitHub cards
 
 The profile embeds images from the [production API](https://gitglyph.vercel.app/api/stats?username=rahulpoddar798). Replace `stats` with `streak`, `languages`, `monthly`, `activity`, `repos` or `dashboard` to select a different image. These routes support only this account.
 
@@ -56,7 +99,7 @@ npm.cmd run example
 Start-Process .\examples\dashboard.svg
 ~~~
 
-## Cards and reporting periods
+## GitHub cards and reporting periods
 
 Each image accepts the same query, `?username=rahulpoddar798`.
 
@@ -116,7 +159,7 @@ npm.cmd run verify
 npm.cmd audit --omit=dev --audit-level=high
 ~~~
 
-`verify` runs formatting checks, type checking, Vitest, the build, example generation and `npm.cmd run test:load`. The load test starts an isolated demo server on a random loopback port, requests each of the seven SVG routes 100 times at concurrency 24 and checks that the next request is throttled. Timings describe local cached responses only.
+`verify` runs formatting checks, type checking, Vitest, the build, example generation and `npm.cmd run test:load`. The load test starts an isolated demo server on a random loopback port, requests each of the nine SVG routes 100 times at concurrency 24 and checks that the next request is throttled. Timings describe local demo responses only.
 
 The [CI workflow](.github/workflows/ci.yml) installs from the lockfile, runs verification, checks generated examples and audits production dependencies. It has read-only repository permissions and no deployment step. It does not use live credentials.
 

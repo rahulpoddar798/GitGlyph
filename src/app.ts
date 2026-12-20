@@ -1,4 +1,4 @@
-import express from "express";
+import express, { type Response } from "express";
 import { z } from "zod";
 import { type ActivityProvider, username, ProviderError } from "./activity.js";
 import {
@@ -11,6 +11,10 @@ import {
 import { monitor, type Options } from "./monitor.js";
 import { cards } from "./renderers/dashboard.js";
 import { unavailable } from "./renderers/activity.js";
+import { leetcodeUsername } from "./leetcode.js";
+import { createLeetcodeService, liveRefreshMs } from "./leetcode-service.js";
+import { type LeetcodeProvider, leetcodeDemo } from "./providers/leetcode.js";
+import { leetcodeCards, leetcodeUnavailable } from "./renderers/leetcode.js";
 
 const input = z.strictObject({
   username: z
@@ -19,13 +23,34 @@ const input = z.strictObject({
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/i),
 });
 
+const leetcodeInput = z.strictObject({
+  username: z.string().regex(/^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,38}$/),
+});
+
+function failure(res: Response, error: unknown, image: string) {
+  res.locals.state = "unavailable";
+  if (error instanceof ProviderError && error.retryAfterMs > 0)
+    res.set("Retry-After", String(Math.ceil(error.retryAfterMs / 1000)));
+  const status =
+    error instanceof ProviderError ? (error.transient ? 503 : 502) : 500;
+  return res.status(status).set("Cache-Control", "no-store").send(image);
+}
+
 export function createApp(
   provider: ActivityProvider,
   now = () => new Date(),
-  options: Options & { backup?: ActivityProvider } = {},
+  options: Options & {
+    backup?: ActivityProvider;
+    leetcode?: LeetcodeProvider;
+  } = {},
 ) {
   const app = express();
   const monitoring = monitor(now, options);
+  const leetcode =
+    options.leetcode ??
+    (!options.hosted && provider.mode === "demo" ? leetcodeDemo : undefined);
+  const getLeetcode =
+    leetcode && createLeetcodeService(leetcode, now, monitoring.observe);
   const getCard = options.backup
     ? withBackup(
         createService(provider, now, monitoring.observe, 60_000),
@@ -54,6 +79,37 @@ export function createApp(
   });
   if (!options.hosted) app.get("/api/metrics", monitoring.metrics);
   app.use(monitoring.limit);
+  for (const [name, render] of Object.entries(leetcodeCards))
+    app.get("/api/" + name, async (req, res) => {
+      const parsed = leetcodeInput.safeParse(req.query);
+      if (!parsed.success)
+        return res.status(400).json({ error: "Invalid username or query" });
+      if (parsed.data.username !== leetcodeUsername)
+        return res.status(404).json({ error: "Unsupported username" });
+      res.type("image/svg+xml");
+      try {
+        if (!getLeetcode || !leetcode) throw new ProviderError(true);
+        const card = await getLeetcode();
+        if (
+          name === "practice" &&
+          !card.stats.practice &&
+          !card.stats.contest &&
+          !card.stats.badges?.length
+        )
+          throw new ProviderError(true);
+        res.locals.state = card.state;
+        res.set("X-GitGlyph-Source", "leetcode-" + leetcode.source);
+        res.set("X-GitGlyph-State", card.state);
+        if (leetcode.source === "live" && card.state !== "stale")
+          res.set(
+            "X-GitGlyph-Refresh-At",
+            new Date(+card.fetchedAt + liveRefreshMs).toISOString(),
+          );
+        return res.send(render(card));
+      } catch (error) {
+        return failure(res, error, leetcodeUnavailable(name === "practice"));
+      }
+    });
   for (const [name, render] of Object.entries(cards))
     app.get("/api/" + name, async (req, res) => {
       const parsed = input.safeParse(req.query);
@@ -108,15 +164,7 @@ export function createApp(
         }
         return res.send(svg);
       } catch (error) {
-        res.locals.state = "unavailable";
-        if (error instanceof ProviderError && error.retryAfterMs > 0)
-          res.set("Retry-After", String(Math.ceil(error.retryAfterMs / 1000)));
-        const status =
-          error instanceof ProviderError ? (error.transient ? 503 : 502) : 500;
-        return res
-          .status(status)
-          .set("Cache-Control", "no-store")
-          .send(unavailable());
+        return failure(res, error, unavailable());
       }
     });
   app.use((_req, res) => {

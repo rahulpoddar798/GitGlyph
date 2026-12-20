@@ -37,15 +37,19 @@ export function cacheUntil(card: Card) {
 }
 
 // One allowed login, one cache slot. Each instance is bound to one data source.
-function cached(
-  load: (start: Date) => Promise<Card>,
+export function cached<
+  T extends { fetchedAt: Date; state: Card["state"] | "snapshot" },
+>(
+  load: (start: Date) => Promise<T>,
   now: () => Date,
   observe: Observe,
+  expires: (card: T) => number,
+  expireAtMidnight = true,
 ) {
-  let lastGood: Card | undefined;
-  let pending: Promise<Card> | undefined;
+  let lastGood: T | undefined;
+  let pending: Promise<T> | undefined;
 
-  async function refresh(start: Date): Promise<Card> {
+  async function refresh(start: Date): Promise<T> {
     try {
       const card = await load(start);
       if (card.state !== "stale") lastGood = card;
@@ -54,7 +58,7 @@ function cached(
       if (
         error instanceof ProviderError &&
         error.transient &&
-        lastGood?.state === "live" &&
+        (lastGood?.state === "live" || lastGood?.state === "snapshot") &&
         now().getTime() - lastGood.fetchedAt.getTime() < maxAgeMs
       ) {
         return { ...lastGood, state: "stale" };
@@ -65,12 +69,12 @@ function cached(
     }
   }
 
-  return async function getCard(): Promise<Card> {
+  return async function getCard(): Promise<T> {
     const start = now();
     if (
       lastGood &&
-      isoDay(lastGood.fetchedAt) === isoDay(start) &&
-      start.getTime() < cacheUntil(lastGood)
+      (!expireAtMidnight || isoDay(lastGood.fetchedAt) === isoDay(start)) &&
+      start.getTime() < expires(lastGood)
     ) {
       observe("hit");
       return lastGood;
@@ -90,7 +94,7 @@ export function createService(
   cacheMs = ttlMs,
 ) {
   const guarded = createGuard(now, observe);
-  const getBase = cached(
+  const getBase = cached<Card>(
     async (start) => ({
       stats: calculate(await guarded(() => provider.load(username, start))),
       state: provider.mode,
@@ -99,8 +103,9 @@ export function createService(
     }),
     now,
     observe,
+    cacheUntil,
   );
-  const getDetails = cached(
+  const getDetails = cached<Card>(
     async () => {
       const card = await getBase();
       if (card.state === "stale") throw new ProviderError(true);
@@ -111,6 +116,7 @@ export function createService(
     },
     now,
     observe,
+    cacheUntil,
   );
   return async (includeDetails = false): Promise<Card> => {
     const card = await (includeDetails ? getDetails() : getBase());
